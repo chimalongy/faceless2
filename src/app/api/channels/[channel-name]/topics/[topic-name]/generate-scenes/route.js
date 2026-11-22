@@ -73,7 +73,8 @@ export async function POST(req, context) {
         const mcRows = await sql`
           SELECT name, physical_spec, signature_feature, wardrobe
           FROM channel_characters
-          WHERE channel_id = ${channel.id} AND is_main = TRUE
+          WHERE channel_id = ${channel.id}
+          ORDER BY is_main DESC, created_at ASC
           LIMIT 1;
         `;
         if (mcRows?.length > 0) {

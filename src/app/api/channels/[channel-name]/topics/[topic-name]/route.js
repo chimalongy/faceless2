@@ -84,6 +84,30 @@ export async function GET(request, { params }) {
 
     const topic = topics[0];
 
+    // Resolve channel main character if pillar has useMainCharacter enabled but no custom description
+    if (Boolean(topic.pillarUseMainCharacter) && !topic.pillarMainCharacterDescription?.trim()) {
+      try {
+        const mcRows = await sql`
+          SELECT name, physical_spec, signature_feature, wardrobe
+          FROM channel_characters
+          WHERE channel_id = ${topic.channelId}
+          ORDER BY is_main DESC, created_at ASC
+          LIMIT 1;
+        `;
+        if (mcRows?.length > 0) {
+          const mc = mcRows[0];
+          topic.pillarMainCharacterDescription = [
+            mc.name ? `Name: ${mc.name}` : null,
+            mc.physical_spec ? `Physical Spec: ${mc.physical_spec}` : null,
+            mc.signature_feature ? `Signature Feature: ${mc.signature_feature}` : null,
+            mc.wardrobe ? `Wardrobe: ${mc.wardrobe}` : null,
+          ].filter(Boolean).join("\n");
+        }
+      } catch (err) {
+        console.warn("Could not query channel main character in topic route:", err);
+      }
+    }
+
     // Fetch associated assets (audio files, scene frames, images, master cuts)
     const assets = await sql`
       SELECT 
