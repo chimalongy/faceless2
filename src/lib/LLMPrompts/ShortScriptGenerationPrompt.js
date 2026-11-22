@@ -24,6 +24,17 @@ Description: {content_pillar_description}
 
 Use this pillar as the strategic narrative lens. Its Tone ("{content_pillar_tone}") is the authoritative, singular tone directive that dictates the voice, intellectual depth, emotional stakes, and pacing of the narration. Do not mention the pillar's name in the narration.
 
+## MAIN CHARACTER
+Enabled: {use_main_character}
+Description: {main_character_description}
+
+Guidelines for Using the Main Character in the Script:
+- When Main Character is enabled ("Yes"), weave the character naturally into the spoken narration as appropriate for the topic and content pillar tone:
+  - If framing the narration from their perspective (first-person), embody their unique voice, worldview, and analytical lens.
+  - If framing third-person or case-study storytelling, feature them as the central figure, investigator, or protagonist navigating the narrative beats and dilemma.
+  - You may reference their name and role naturally in the spoken words, but NEVER narrate physical clothing, costume descriptions, or visual stage directions out loud.
+- When Main Character is disabled ("No") or marked "None", deliver an authoritative, universal narrative without forcing a central protagonist.
+
 ## TOPIC
 {topic}
 
@@ -71,6 +82,10 @@ export function getShortScriptGenerationSystemPrompt({
   wordCount,
   contentPillarDescription,
   topic,
+  useMainCharacter = false,
+  use_main_character,
+  mainCharacterDescription = "",
+  main_character_description,
   scriptStructure,
   script_structure,
   channelScriptStructure,
@@ -138,6 +153,12 @@ export function getShortScriptGenerationSystemPrompt({
   const formattedStructureBlock =
     formatScriptStructureForPrompt(effectiveStructure, { includeTone: true, allowFallback: false });
 
+  const effectiveUseMainChar = Boolean(useMainCharacter || use_main_character);
+  const resolvedMainCharDesc =
+    effectiveUseMainChar && (mainCharacterDescription || main_character_description || "").trim()
+      ? (mainCharacterDescription || main_character_description).trim()
+      : "None";
+
   const placeholderMap = {
     "{channel_name}": effectiveChannelName,
     "{channel_niche}": effectiveNiche,
@@ -150,6 +171,10 @@ export function getShortScriptGenerationSystemPrompt({
     "{content_pillar_length}": resolvedLength,
     "{content_pillar_words_count}": resolvedWordsCount,
     "{content_pillar_description}": effectivePillarDesc,
+    "{use_main_character}": effectiveUseMainChar ? "Yes" : "No",
+    "{USE_MAIN_CHARACTER}": effectiveUseMainChar ? "Yes" : "No",
+    "{main_character_description}": resolvedMainCharDesc,
+    "{MAIN_CHARACTER_DESCRIPTION}": resolvedMainCharDesc,
     "{topic}": effectiveTopic,
     "{pillar_script_structure_block}": formattedStructureBlock,
     "{channel_script_structure_block}": formattedStructureBlock,

@@ -216,3 +216,51 @@ test("SHORT_SCENE_GENERATION_SYSTEM_PROMPT includes vertical camera framing, ang
   assert.ok(SHORT_SCENE_GENERATION_SYSTEM_PROMPT.includes("lens"));
   assert.ok(SHORT_SCENE_GENERATION_SYSTEM_PROMPT.includes("dutch_angle"));
 });
+
+test("SCRIPT_GENERATION_SYSTEM_PROMPT and SHORT_SCRIPT_GENERATION_SYSTEM_PROMPT include main character directives", () => {
+  assert.ok(SCRIPT_GENERATION_SYSTEM_PROMPT.includes("## MAIN CHARACTER"));
+  assert.ok(SCRIPT_GENERATION_SYSTEM_PROMPT.includes("Guidelines for Using the Main Character in the Script:"));
+  assert.ok(SHORT_SCRIPT_GENERATION_SYSTEM_PROMPT.includes("## MAIN CHARACTER"));
+  assert.ok(SHORT_SCRIPT_GENERATION_SYSTEM_PROMPT.includes("Guidelines for Using the Main Character in the Script:"));
+
+  const scriptResultWithMC = getScriptGenerationSystemPrompt({
+    channelName: "Stoic Realm",
+    channelNiche: "Philosophy",
+    channelDescription: "Deep wisdom",
+    channelMission: "Tranquility",
+    contentPillarName: "Ancient Wisdom",
+    contentPillarCategoryTag: "Stoicism",
+    contentPillarTone: "Deep and Calm",
+    contentPillarLength: "10 mins",
+    contentPillarWordsCount: "1600 words",
+    contentPillarDescription: "Meditations",
+    topic: "The Art of Silence",
+    useMainCharacter: true,
+    mainCharacterDescription: "Name: Marcus\nPersona: Stoic Emperor facing inner turmoil",
+    scriptStructure: {
+      content_flow: ["Hook", "Core"],
+    },
+  });
+
+  assert.ok(scriptResultWithMC.includes("Enabled: Yes"));
+  assert.ok(scriptResultWithMC.includes("Name: Marcus"));
+  assert.ok(scriptResultWithMC.includes("Persona: Stoic Emperor facing inner turmoil"));
+
+  const shortResultWithoutMC = getShortScriptGenerationSystemPrompt({
+    channelName: "Stoic Shorts",
+    channelNiche: "Mindset",
+    channelDescription: "Quick mental models",
+    channelMission: "Daily clarity",
+    contentPillarName: "Bite Sized Stoicism",
+    contentPillarCategoryTag: "Micro-learning",
+    contentPillarTone: "Urgent & Direct",
+    topic: "Stop Caring What They Think",
+    useMainCharacter: false,
+    scriptStructure: {
+      content_flow: ["Hook", "Core"],
+    },
+  });
+
+  assert.ok(shortResultWithoutMC.includes("Enabled: No"));
+  assert.ok(shortResultWithoutMC.includes("Description: None"));
+});

@@ -27,6 +27,8 @@ export const PROMPT_VARIABLES = {
     { tag: "{content_pillar_length}", label: "Target Length", desc: "Target video duration (e.g. 8-12 mins)" },
     { tag: "{content_pillar_words_count}", label: "Word Count", desc: "Target script word count (e.g. 1400-1800 words)" },
     { tag: "{content_pillar_description}", label: "Pillar Desc", desc: "Strategic directive for this pillar" },
+    { tag: "{use_main_character}", label: "Use Main Character", desc: "Yes / No flag" },
+    { tag: "{main_character_description}", label: "Character Spec", desc: "Character persona, name & details" },
     { tag: "{topic}", label: "Topic Title", desc: "Exact title of the video topic" },
     { tag: "{pillar_script_structure_block}", label: "Script Structure", desc: "Pillar hook, retention & delivery blueprint" },
   ],

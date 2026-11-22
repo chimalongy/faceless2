@@ -71,7 +71,7 @@ export const generateScriptTask = task({
     let pillar = null;
     if (topic.pillar_id) {
       const pillarRows = await sql`
-        SELECT id, name, slug, tag, description, tone, content_length AS "contentLength", content_words_count AS "contentWordsCount", script_structure AS "scriptStructure"
+        SELECT id, name, slug, tag, description, tone, content_length AS "contentLength", content_words_count AS "contentWordsCount", script_structure AS "scriptStructure", use_main_character AS "useMainCharacter", main_character_description AS "mainCharacterDescription"
         FROM content_pillars
         WHERE id = ${topic.pillar_id}
         LIMIT 1;
@@ -91,6 +91,32 @@ export const generateScriptTask = task({
     const pillarTone = pillar.tone;
     const pillarContentLength = pillar.contentLength;
     const pillarContentWordsCount = pillar.contentWordsCount;
+    const pillarUseMainCharacter = Boolean(pillar.useMainCharacter);
+    let pillarMainCharacterDescription = pillar.mainCharacterDescription || null;
+
+    // Resolve channel main character if pillar has useMainCharacter enabled but no custom description
+    if (pillarUseMainCharacter && !pillarMainCharacterDescription?.trim()) {
+      try {
+        const mcRows = await sql`
+          SELECT name, physical_spec, signature_feature, wardrobe
+          FROM channel_characters
+          WHERE channel_id = ${channel.id}
+          ORDER BY is_main DESC, created_at ASC
+          LIMIT 1;
+        `;
+        if (mcRows?.length > 0) {
+          const mc = mcRows[0];
+          pillarMainCharacterDescription = [
+            mc.name ? `Name: ${mc.name}` : null,
+            mc.physical_spec ? `Physical Spec: ${mc.physical_spec}` : null,
+            mc.signature_feature ? `Signature Feature: ${mc.signature_feature}` : null,
+            mc.wardrobe ? `Wardrobe: ${mc.wardrobe}` : null,
+          ].filter(Boolean).join("\n");
+        }
+      } catch (err) {
+        logger.warn("Could not query channel main character in GenerateScript:", err);
+      }
+    }
 
     // 2. Fetch General Settings for Script Generation Pipeline
     const generalRows = await sql`
@@ -232,6 +258,8 @@ export const generateScriptTask = task({
           contentPillarTone: pillarTone,
           contentPillarDescription: pillarDescription,
           topic: topicTitle,
+          useMainCharacter: pillarUseMainCharacter,
+          mainCharacterDescription: pillarMainCharacterDescription,
           scriptStructure: pillarScriptStructure,
           promptTemplate: (channel.prompt_settings?.shortScriptPrompt || channel.prompt_settings?.short_script_prompt || null),
         })
@@ -248,6 +276,8 @@ export const generateScriptTask = task({
           contentPillarWordsCount: pillarContentWordsCount,
           contentPillarDescription: pillarDescription,
           topic: topicTitle,
+          useMainCharacter: pillarUseMainCharacter,
+          mainCharacterDescription: pillarMainCharacterDescription,
           scriptStructure: pillarScriptStructure,
           promptTemplate: (channel.prompt_settings?.scriptPrompt || channel.prompt_settings?.script_prompt || null),
         });

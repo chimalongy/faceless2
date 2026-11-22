@@ -202,6 +202,8 @@ export default function ScriptTab({
                       contentPillarTone: topicData?.pillarTone,
                       contentPillarDescription: topicData?.pillarDescription,
                       topic: (topicTitle || topicData?.title || "").trim(),
+                      useMainCharacter: Boolean(topicData?.pillarUseMainCharacter),
+                      mainCharacterDescription: topicData?.pillarMainCharacterDescription,
                       scriptStructure: pillarStructure,
                     })
                   : getScriptGenerationPrompt({
@@ -217,6 +219,8 @@ export default function ScriptTab({
                       contentPillarWordsCount: topicData?.pillarContentWordsCount,
                       contentPillarDescription: topicData?.pillarDescription,
                       topic: (topicTitle || topicData?.title || "").trim(),
+                      useMainCharacter: Boolean(topicData?.pillarUseMainCharacter),
+                      mainCharacterDescription: topicData?.pillarMainCharacterDescription,
                       scriptStructure: pillarStructure,
                     });
                 navigator.clipboard.writeText(fullPrompt);

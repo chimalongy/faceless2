@@ -53,7 +53,7 @@ export async function POST(req, context) {
       let pillar = null;
       if (topic.pillar_id) {
         const pillarRows = await sql`
-          SELECT id, name, tag, description, tone, content_length AS "contentLength", content_words_count AS "contentWordsCount", script_structure AS "scriptStructure"
+          SELECT id, name, tag, description, tone, content_length AS "contentLength", content_words_count AS "contentWordsCount", script_structure AS "scriptStructure", use_main_character AS "useMainCharacter", main_character_description AS "mainCharacterDescription"
           FROM content_pillars
           WHERE id = ${topic.pillar_id}
           LIMIT 1;
@@ -66,6 +66,32 @@ export async function POST(req, context) {
           { error: "Cannot generate script. This topic is not linked to any Content Pillar. Please assign a Content Pillar to this topic before generating a script." },
           { status: 400 }
         );
+      }
+
+      const pillarUseMainCharacter = Boolean(pillar.useMainCharacter);
+      let pillarMainCharacterDescription = pillar.mainCharacterDescription || null;
+
+      if (pillarUseMainCharacter && !pillarMainCharacterDescription?.trim()) {
+        try {
+          const mcRows = await sql`
+            SELECT name, physical_spec, signature_feature, wardrobe
+            FROM channel_characters
+            WHERE channel_id = ${channel.id}
+            ORDER BY is_main DESC, created_at ASC
+            LIMIT 1;
+          `;
+          if (mcRows?.length > 0) {
+            const mc = mcRows[0];
+            pillarMainCharacterDescription = [
+              mc.name ? `Name: ${mc.name}` : null,
+              mc.physical_spec ? `Physical Spec: ${mc.physical_spec}` : null,
+              mc.signature_feature ? `Signature Feature: ${mc.signature_feature}` : null,
+              mc.wardrobe ? `Wardrobe: ${mc.wardrobe}` : null,
+            ].filter(Boolean).join("\n");
+          }
+        } catch (err) {
+          console.warn("Could not query channel main character in generate-script route:", err);
+        }
       }
 
       try {
@@ -82,6 +108,8 @@ export async function POST(req, context) {
           contentPillarWordsCount: pillar.contentWordsCount,
           contentPillarDescription: pillar.description,
           topic: (topic.title || "").trim(),
+          useMainCharacter: pillarUseMainCharacter,
+          mainCharacterDescription: pillarMainCharacterDescription,
           scriptStructure: pillar.scriptStructure,
         });
       } catch (valErr) {
