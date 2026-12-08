@@ -3,7 +3,6 @@
 import {
   Layers,
   Upload,
-  Sparkles,
   Trash2,
   Video,
   Play,
@@ -37,8 +36,6 @@ export default function SceneFramesTab({
   handleUploadSceneVideo,
   handleDeleteSceneVideo,
   handleDeleteMultipleSceneVideos,
-  handleGenerateSceneVideo,
-  handleGenerateAllVideos,
   handleGenerateSceneVideoModal,
   handleGenerateAllVideosModal,
   isShort = false,
@@ -234,35 +231,6 @@ export default function SceneFramesTab({
               )}
             </button>
 
-            {/* Standard Generate All Videos button */}
-            <button
-              type="button"
-              disabled={
-                isGeneratingAllVideos ||
-                isGeneratingAllVideosModal ||
-                parsedScenes.length === 0 ||
-                eligibleScenesCount === 0
-              }
-              onClick={handleGenerateAllVideos}
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2 bg-signal hover:bg-signal-hover text-white text-xs font-semibold shadow-xs shadow-signal/20 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shrink-0"
-              title={
-                eligibleScenesCount > 0
-                  ? `Render remaining ${eligibleScenesCount} scene(s) with image and audio`
-                  : "No unrendered scenes with both image and audio ready"
-              }
-            >
-              {isGeneratingAllVideos ? (
-                <>
-                  <Loader2 size={13} className="animate-spin" />
-                  <span>Rendering Remaining Videos...</span>
-                </>
-              ) : (
-                <>
-                  <Sparkles size={13} />
-                  <span>Generate All Videos {eligibleScenesCount > 0 ? `(${eligibleScenesCount})` : ""}</span>
-                </>
-              )}
-            </button>
           </div>
         </div>
       </div>
@@ -535,36 +503,6 @@ export default function SceneFramesTab({
                         )}
                       </button>
 
-                      {/* Standard Generate Button for Individual Scene Video */}
-                      <button
-                        type="button"
-                        disabled={isGeneratingThis || isGeneratingThisModal || !hasImage || !hasAudio}
-                        onClick={() => handleGenerateSceneVideo(sceneNum)}
-                        className="inline-flex items-center gap-1 px-3 py-1 rounded-sm border border-signal/30 bg-signal/10 hover:bg-signal hover:text-white text-signal text-[10px] font-semibold transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-                        title={
-                          !hasImage && !hasAudio
-                            ? "Generate or upload image and voice audio first"
-                            : !hasImage
-                            ? "Generate or upload an image first"
-                            : !hasAudio
-                            ? "Generate or upload voice audio first"
-                            : hasVideo
-                            ? "Regenerate MP4 for this scene"
-                            : "Render MP4 for this scene"
-                        }
-                      >
-                        {generatingSceneVideos[sceneNum] ? (
-                          <>
-                            <Loader2 size={11} className="animate-spin" />
-                            <span>Rendering...</span>
-                          </>
-                        ) : (
-                          <>
-                            <Sparkles size={11} />
-                            <span>{hasVideo ? "Regenerate" : "Generate"}</span>
-                          </>
-                        )}
-                      </button>
                     </div>
                   </div>
                 </div>
