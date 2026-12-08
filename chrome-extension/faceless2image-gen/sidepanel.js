@@ -71,6 +71,8 @@ let selectedChannelThumbnailTheme = "";
 let selectedTopicSlug = "";
 let selectedTopicTitle = "";
 let selectedTopicThumbnailPrompt = "";
+let selectedMainCharacter = "";
+let selectedThumbnailUseMainCharacter = true;
 
 // ── Helpers ──
 function bg(msg) {
@@ -389,6 +391,8 @@ topicSelect.addEventListener("change", async () => {
   selectedTopicSlug = topicSlug;
   selectedTopicTitle =
     topicSelect.options[topicSelect.selectedIndex]?.textContent || "";
+  selectedMainCharacter = "";
+  selectedThumbnailUseMainCharacter = true;
 
   scenesCard.classList.add("hidden");
   thumbnailNavWrapper?.classList.add("hidden");
@@ -411,6 +415,14 @@ topicSelect.addEventListener("change", async () => {
       selectedChannelThumbnailTheme = topic.channelThumbnailTheme;
     }
     selectedTopicThumbnailPrompt = topic.thumbnailPrompt || topic.thumbnail_prompt || "";
+    selectedMainCharacter =
+      topic.pillarUseMainCharacter
+        ? (topic.pillarMainCharacterDescription || "").trim()
+        : "";
+    selectedThumbnailUseMainCharacter =
+      topic.channelThumbnailUseMainCharacter ??
+      topic.channel_thumbnail_use_main_character ??
+      true;
 
     thumbnailNavWrapper?.classList.remove("hidden");
 
@@ -482,12 +494,16 @@ function buildThumbnailInstruction(topicTitle, thumbPrompt, thumbTheme) {
   const themeText = formatThemeText(thumbTheme || selectedChannelThumbnailTheme || selectedChannelTheme);
   const promptText = (thumbPrompt || selectedTopicThumbnailPrompt || `High-converting YouTube thumbnail for "${topicTitle}"`).trim();
 
-  return template
+  const characterBlock = selectedThumbnailUseMainCharacter
+    ? formatMainCharacterBlock(selectedMainCharacter)
+    : "";
+
+  return `${template
     .replace(/\{topicTitle\}/g, topicTitle)
     .replace(/\{thumbnail_prompt\}/g, promptText)
     .replace(/\{thumbnailPrompt\}/g, promptText)
     .replace(/\{channel_thumbnail_generation_theme\}/g, themeText)
-    .replace(/\{channelThumbnailTheme\}/g, themeText);
+    .replace(/\{channelThumbnailTheme\}/g, themeText)}${characterBlock ? `\n\n${characterBlock}` : ""}`;
 }
 
 generateThumbnailBtn?.addEventListener("click", async () => {
@@ -564,15 +580,11 @@ function formatThemeText(theme) {
   if (obj && typeof obj === "object" && !Array.isArray(obj)) {
     const lines = ["VISUAL IDENTITY", ""];
     const style = obj.visualStyle || obj.visual_style || obj.style;
-    const char = obj.characterIdentity || obj.character_identity || obj.character;
-    const wardrobe = obj.wardrobe || obj.clothing || obj.outfit;
     const palette = obj.colorPalette || obj.color_palette || obj.colors;
     const render = obj.rendering || obj.render || obj.lighting;
     const bg = obj.backgroundTreatment || obj.background_treatment || obj.background;
 
     if (style) lines.push(`Visual Style:\n${style}\n`);
-    if (char) lines.push(`Character Identity:\n${char}\n`);
-    if (wardrobe) lines.push(`Wardrobe:\n${wardrobe}\n`);
     if (palette) lines.push(`Color Palette:\n${palette}\n`);
     if (render) lines.push(`Rendering:\n${render}\n`);
     if (bg) lines.push(`Background Treatment:\n${bg}\n`);
@@ -583,6 +595,13 @@ function formatThemeText(theme) {
   }
 
   return typeof theme === "string" ? theme.trim() : "cinematic, high quality, consistent style";
+}
+
+function formatMainCharacterBlock(characterDescription) {
+  const description = (characterDescription || "").trim();
+  return description
+    ? `MAIN CHARACTER IDENTITY:\n${description}`
+    : "";
 }
 
 function formatCameraFraming(shotType, cameraAngle, lens) {
@@ -821,7 +840,8 @@ function buildBatchPrompt(scenesChunk, channelTheme = "") {
     .replace(/\{channel_image_generation_theme\}/g, themeText)
     .replace(/\{channelImageTheme\}/g, themeText);
 
-  return `${scenesText}\n\n${formattedTheme}`;
+  const characterBlock = formatMainCharacterBlock(selectedMainCharacter);
+  return `${scenesText}\n\n${formattedTheme}${characterBlock ? `\n\n${characterBlock}` : ""}`;
 }
 
 function buildMissingScenesPrompt(scenesList, channelTheme = "") {
@@ -858,7 +878,8 @@ function buildMissingScenesPrompt(scenesList, channelTheme = "") {
     .replace(/\{channel_image_generation_theme\}/g, themeText)
     .replace(/\{channelImageTheme\}/g, themeText);
 
-  return `${headerTemplate}\n\n${scenesText}\n\n${formattedTheme}`;
+  const characterBlock = formatMainCharacterBlock(selectedMainCharacter);
+  return `${headerTemplate}\n\n${scenesText}\n\n${formattedTheme}${characterBlock ? `\n\n${characterBlock}` : ""}`;
 }
 
 async function generateSingleScene(scene) {
@@ -1023,8 +1044,9 @@ make sure the generated images are inline (visual description) of what is being 
 `;
 
   const themeText = formatThemeText(channelTheme || selectedChannelTheme);
+  const characterBlock = formatMainCharacterBlock(selectedMainCharacter);
 
-  return template
+  return `${template
     .replace(/\{topicTitle\}/g, topicTitle)
     .replace(/\{batch_count\}/g, String(batchCount))
     .replace(/\{batchCount\}/g, String(batchCount))
@@ -1035,7 +1057,7 @@ make sure the generated images are inline (visual description) of what is being 
     .replace(
       /\{channelImageTheme\}/g,
       themeText || "cinematic, high quality, consistent style",
-    );
+    )}${characterBlock ? `\n\n${characterBlock}` : ""}`;
 }
 
 // ── GENERATION CONTROLS ──

@@ -84,14 +84,13 @@ export async function GET(request, { params }) {
 
     const topic = topics[0];
 
-    // Resolve channel main character if pillar has useMainCharacter enabled but no custom description
-    if (Boolean(topic.pillarUseMainCharacter) && !topic.pillarMainCharacterDescription?.trim()) {
+    // Prefer the selected channel main character over legacy/custom character descriptions.
+    if (Boolean(topic.pillarUseMainCharacter)) {
       try {
         const mcRows = await sql`
           SELECT name, physical_spec, signature_feature, wardrobe
           FROM channel_characters
-          WHERE channel_id = ${topic.channelId}
-          ORDER BY is_main DESC, created_at ASC
+          WHERE channel_id = ${topic.channelId} AND is_main = TRUE
           LIMIT 1;
         `;
         if (mcRows?.length > 0) {
