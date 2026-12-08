@@ -132,6 +132,13 @@ export default function SceneFramesTab({
     return !!img?.url && !!aud?.url && !vid?.url;
   }).length;
 
+  const unrenderedScenesCount = parsedScenes.filter((s) => {
+    const sNum = s.scene_number;
+    const vid = sceneVideos[sNum] || sceneVideos[String(sNum)] || sceneVideos[Number(sNum)];
+    return !vid?.url;
+  }).length;
+  const allFramesGenerated = parsedScenes.length > 0 && unrenderedScenesCount === 0;
+
   return (
     <div className="space-y-6 animate-slide-in">
       {/* Channel Subtitles & Captions Preset Banner */}
@@ -202,14 +209,16 @@ export default function SceneFramesTab({
                 isGeneratingAllVideos ||
                 isGeneratingAllVideosModal ||
                 parsedScenes.length === 0 ||
-                eligibleScenesCount === 0
+                allFramesGenerated
               }
               onClick={() => handleGenerateAllVideosModal({ burnSubtitles: channelSubtitlesEnabled, subtitleStyle: channelSubtitleStyle })}
               className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3.5 py-2 bg-purple-600 hover:bg-purple-700 text-white text-xs font-semibold shadow-xs shadow-purple-600/20 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shrink-0"
               title={
-                eligibleScenesCount > 0
-                  ? `Test rendering ${eligibleScenesCount} scene(s) with Modal GPU renderer`
-                  : "No unrendered scenes with both image and audio ready"
+                allFramesGenerated
+                  ? "All scene frames have already been generated"
+                  : eligibleScenesCount > 0
+                    ? `Test rendering ${eligibleScenesCount} ready scene(s) with Modal GPU renderer`
+                    : `${unrenderedScenesCount} scene frame(s) are not generated yet; generate or upload missing images and audio first`
               }
             >
               {isGeneratingAllVideosModal ? (
@@ -220,7 +229,7 @@ export default function SceneFramesTab({
               ) : (
                 <>
                   <Zap size={13} />
-                  <span>Test on Modal {eligibleScenesCount > 0 ? `(${eligibleScenesCount})` : ""}</span>
+                  <span>Test on Modal {unrenderedScenesCount > 0 ? `(${unrenderedScenesCount})` : ""}</span>
                 </>
               )}
             </button>
