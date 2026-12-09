@@ -1,10 +1,8 @@
 /**
  * Image Theme & Consistent Visual Identity Utilities
  *
- * Implements the 6-field "Keep Consistent" structure from Qwen Image Studio:
+ * Implements the 4-field visual identity theme:
  * - visualStyle
- * - characterIdentity
- * - wardrobe
  * - colorPalette
  * - rendering
  * - backgroundTreatment
@@ -56,8 +54,6 @@ export function formatCharacterForPrompt(character) {
 
 export const DEFAULT_IMAGE_THEME = Object.freeze({
   visualStyle: "",
-  characterIdentity: "",
-  wardrobe: "",
   colorPalette: "",
   rendering: "",
   backgroundTreatment: "",
@@ -65,10 +61,10 @@ export const DEFAULT_IMAGE_THEME = Object.freeze({
 
 /**
  * Parses any incoming image_theme (JSON string, raw legacy string, or object)
- * into a structured 6-field object.
+ * into a structured 4-field object.
  *
  * @param {string|object|null|undefined} input
- * @returns {{visualStyle: string, characterIdentity: string, wardrobe: string, colorPalette: string, rendering: string, backgroundTreatment: string}}
+ * @returns {{visualStyle: string, colorPalette: string, rendering: string, backgroundTreatment: string}}
  */
 export function parseImageTheme(input) {
   if (!input) {
@@ -107,8 +103,6 @@ export function parseImageTheme(input) {
 
   return {
     visualStyle: clean(obj.visualStyle ?? obj.visual_style ?? obj.style ?? ""),
-    characterIdentity: clean(obj.characterIdentity ?? obj.character_identity ?? obj.character ?? ""),
-    wardrobe: clean(obj.wardrobe ?? obj.clothing ?? obj.outfit ?? ""),
     colorPalette: clean(obj.colorPalette ?? obj.color_palette ?? obj.colors ?? obj.palette ?? ""),
     rendering: clean(obj.rendering ?? obj.render ?? obj.lighting ?? ""),
     backgroundTreatment: clean(obj.backgroundTreatment ?? obj.background_treatment ?? obj.background ?? ""),
@@ -125,8 +119,6 @@ export function hasImageThemeContent(theme) {
   const parsed = parseImageTheme(theme);
   return Boolean(
     parsed.visualStyle ||
-    parsed.characterIdentity ||
-    parsed.wardrobe ||
     parsed.colorPalette ||
     parsed.rendering ||
     parsed.backgroundTreatment
@@ -149,12 +141,6 @@ function formatStructuredThemeObject(parsed) {
 
   if (parsed.visualStyle) {
     lines.push(`Visual Style:\n${parsed.visualStyle}\n`);
-  }
-  if (parsed.characterIdentity) {
-    lines.push(`Character Identity:\n${parsed.characterIdentity}\n`);
-  }
-  if (parsed.wardrobe) {
-    lines.push(`Wardrobe:\n${parsed.wardrobe}\n`);
   }
   if (parsed.colorPalette) {
     lines.push(`Color Palette:\n${parsed.colorPalette}\n`);
@@ -262,7 +248,7 @@ function isCloseOrMacroShot(shotType = "", lens = "", text = "") {
  * @param {object} [cameraOptions={}]
  * @returns {boolean}
  */
-export function shouldIncludeCharacterIdentity(scenePrompt = "", cameraOptions = {}) {
+export function shouldIncludeCharacterDetails(scenePrompt = "", cameraOptions = {}) {
   // Strip framing tag first so camera angles like "worms eye" or "birds eye" or "eye level" do not trigger facial "eye" match
   const cleanPrompt = (scenePrompt || "")
     .replace(/\[framing:[^\]]*\]/gi, "")
@@ -345,7 +331,7 @@ export function shouldIncludeWardrobe(scenePrompt = "", cameraOptions = {}) {
  * Builds the focused, high-impact prompt for AI image generation models (Qwen Image Turbo / Modal).
  * - Puts the Scene & Camera Framing at the very top so diffusion models anchor their attention on the scene action.
  * - Eliminates redundant boilerplate meta-instructions ("IMAGE GENERATION INSTRUCTIONS...").
- * - Conditionally filters character facial identity & wardrobe to prevent multi-subject hallucinations
+ * - Conditionally filters the selected character's facial identity and wardrobe to prevent multi-subject hallucinations
  *   (e.g. prevents faces from appearing in close-ups of feet, pedals, or inanimate objects).
  *
  * @param {string|object} theme - The channel image theme
@@ -393,21 +379,21 @@ export function buildFullImagePrompt(theme, scenePrompt = "", cameraOptions = {}
     }
 
     if (parsed) {
-      const includeChar = shouldIncludeCharacterIdentity(cleanScene, cameraOptions);
+      const includeChar = shouldIncludeCharacterDetails(cleanScene, cameraOptions);
       const includeWardrobe = shouldIncludeWardrobe(cleanScene, cameraOptions);
 
       const styleLines = [];
 
       const charSpec = character ? (typeof character === "object" ? character : null) : null;
-      const charIdentity = charSpec?.physicalSpec || charSpec?.physical_spec || parsed.characterIdentity;
+      const charIdentity = charSpec?.physicalSpec || charSpec?.physical_spec || "";
       const charSignature = charSpec?.signatureFeature || charSpec?.signature_feature;
-      const charWardrobe = charSpec?.wardrobe || parsed.wardrobe;
+      const charWardrobe = charSpec?.wardrobe || "";
 
       if (parsed.visualStyle) {
         styleLines.push(`Visual Style: ${parsed.visualStyle}`);
       }
       if (includeChar && charIdentity) {
-        styleLines.push(`Character Identity: ${charIdentity}`);
+        styleLines.push(`Main Character: ${charIdentity}`);
       }
       if (includeChar && charSignature) {
         styleLines.push(`Signature Feature: ${charSignature}`);

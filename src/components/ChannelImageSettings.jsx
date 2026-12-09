@@ -68,7 +68,7 @@ export default function ChannelImageSettings({ channelSlug, channelTitle, useIma
   // Channel record (needed for safe full-PUT when saving themes)
   const [channelData, setChannelData] = useState(null);
 
-  // Image Theme state (structured 6-field object from Qwen Image Studio)
+  // Image Theme state (structured 4-field visual identity object)
   const [imageTheme, setImageTheme] = useState(DEFAULT_IMAGE_THEME);
   const [savingTheme, setSavingTheme] = useState(false);
   const [savedTheme, setSavedTheme] = useState(false);
@@ -556,7 +556,7 @@ export default function ChannelImageSettings({ channelSlug, channelTitle, useIma
     }));
   }
 
-  // Copy current 6 fields as formatted JSON
+  // Copy the current visual identity fields as formatted JSON
   function handleCopyJson() {
     try {
       navigator.clipboard.writeText(JSON.stringify(imageTheme, null, 2));
@@ -1495,7 +1495,7 @@ export default function ChannelImageSettings({ channelSlug, channelTitle, useIma
                   <span>Import Consistent Visual Identity JSON</span>
                 </h3>
                 <p className="text-[11px] text-ink-muted mt-0.5">
-                  Paste your JSON below to populate the 6 Keep Consistent fields.
+                  Paste your JSON below to populate the 4 visual identity fields.
                 </p>
               </div>
               <button
@@ -1520,8 +1520,6 @@ export default function ChannelImageSettings({ channelSlug, channelTitle, useIma
                 }}
                 placeholder={`{
   "visualStyle": "Cinematic 2D animated illustration with soft anime-inspired line work",
-  "characterIdentity": "30-year-old Black man, short buzz cut, trimmed goatee, athletic slim build",
-  "wardrobe": "Dark blue oversized hoodie, black raw denim trousers, white sneakers",
   "colorPalette": "Deep blue obsidian, warm amber accents, muted gray shadows",
   "rendering": "High-detail digital illustration, soft volumetric lighting",
   "backgroundTreatment": "Clean cinematic backgrounds with subtle depth of field"

@@ -10,7 +10,7 @@ Mission: {CHANNEL_MISSION}
 
 Visual Identity (Image Theme Directives):
 {CHANNEL_IMAGE_THEME}
-Understand this visual identity to ground your scene staging. Note that the visual style, character traits, wardrobe, rendering, and palette from this theme are automatically compiled into each prompt at image generation time.
+Understand this visual identity to ground your scene staging. The visual style, rendering, palette, and background treatment are compiled into image prompts.
 
 ## CONTENT PILLAR
 Pillar: {CONTENT_PILLAR_NAME} ({CONTENT_PILLAR_CATEGORY_TAG})
@@ -24,7 +24,7 @@ Description: {MAIN_CHARACTER_DESCRIPTION}
 
 How to Refer to the Character in Scene Prompts:
 - When staging scenes featuring the protagonist, refer to them simply as "the main character" (or natural pronouns "he" / "she").
-- DO NOT re-describe their face, hair, age, build, or wardrobe in the scene prompt — those details are already anchored in the Visual Identity and will be injected automatically at render time.
+- DO NOT re-describe their face, hair, age, build, or wardrobe in the scene prompt — those details come separately from the selected Main Character and are injected automatically at render time.
 - Focus strictly on what they are doing in that exact moment: their pose, action, gaze, and emotional expression (e.g., "The main character checks his watch with a tense, focused expression in a tight medium shot").
 - If Main Character is disabled, do not introduce a recurring protagonist.
 
@@ -55,7 +55,7 @@ Each scene must have:
    - MULTI-PLANE DEPTH (FOREGROUND, MIDGROUND, BACKGROUND): Layer the shot with foreground elements framing the vertical frame, midground subject action, and environmental background falloff.
    - LIGHTING & ATMOSPHERIC TEXTURE: Specific key light source, angle, specular highlights, shadow contrast (chiaroscuro, rim light, silhouette), and atmospheric texture (haze, dust motes, neon glow).
    - CAMERA ANGLE & PERSPECTIVE: Dynamic vertical camera angle (e.g. low-angle punch-in, overhead bird's eye, tight medium close-up, Dutch angle).
-   - CHARACTER NAMING: Refer to the protagonist strictly as "the main character" (or "he" / "she") — NEVER re-describe their face, hair, age, build, or wardrobe (these are already anchored in the Visual Identity block and applied at render time).
+   - CHARACTER NAMING: Refer to the protagonist strictly as "the main character" (or "he" / "she") — NEVER re-describe their face, hair, age, build, or wardrobe (these come separately from the selected Main Character).
    - Do NOT include text, captions, subtitles, watermarks, or style buzzwords.
 
 4. CAMERA FRAMING, ANGLE & LENS (MANDATORY FOR EVERY IMAGE):

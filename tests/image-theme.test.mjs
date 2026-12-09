@@ -7,7 +7,7 @@ import {
   formatImageThemeBlock,
   buildFullImagePrompt,
   formatCameraFraming,
-  shouldIncludeCharacterIdentity,
+  shouldIncludeCharacterDetails,
   shouldIncludeWardrobe,
   formatCharacterForPrompt,
   IMAGE_THEME_FIELDS,
@@ -24,23 +24,17 @@ test("parseImageTheme handles legacy plain text gracefully", () => {
   const legacyText = "Dark modern editorial, gold accents, cinematic lighting";
   const parsed = parseImageTheme(legacyText);
   assert.equal(parsed.visualStyle, legacyText);
-  assert.equal(parsed.characterIdentity, "");
-  assert.equal(parsed.wardrobe, "");
 });
 
 test("parseImageTheme parses valid JSON string with camelCase", () => {
   const json = JSON.stringify({
     visualStyle: "2D anime style",
-    characterIdentity: "Young detective",
-    wardrobe: "Brown trench coat",
     colorPalette: "Sepia and teal",
     rendering: "Cel shaded",
     backgroundTreatment: "Rainy city street",
   });
   const parsed = parseImageTheme(json);
   assert.equal(parsed.visualStyle, "2D anime style");
-  assert.equal(parsed.characterIdentity, "Young detective");
-  assert.equal(parsed.wardrobe, "Brown trench coat");
   assert.equal(parsed.colorPalette, "Sepia and teal");
   assert.equal(parsed.rendering, "Cel shaded");
   assert.equal(parsed.backgroundTreatment, "Rainy city street");
@@ -49,49 +43,58 @@ test("parseImageTheme parses valid JSON string with camelCase", () => {
 test("parseImageTheme parses snake_case keys correctly", () => {
   const obj = {
     visual_style: "3D Pixar",
-    character_identity: "Friendly robot",
-    clothing: "Silver armor",
     color_palette: "Warm pastels",
     lighting: "Soft ambient",
     background_treatment: "Sunny garden",
   };
   const parsed = parseImageTheme(obj);
   assert.equal(parsed.visualStyle, "3D Pixar");
-  assert.equal(parsed.characterIdentity, "Friendly robot");
-  assert.equal(parsed.wardrobe, "Silver armor");
   assert.equal(parsed.colorPalette, "Warm pastels");
   assert.equal(parsed.rendering, "Soft ambient");
   assert.equal(parsed.backgroundTreatment, "Sunny garden");
 });
 
+test("parseImageTheme ignores legacy character and wardrobe theme fields", () => {
+  const parsed = parseImageTheme({
+    visualStyle: "2D illustration",
+    characterIdentity: "Legacy character",
+    character: "Another legacy character",
+    wardrobe: "Legacy outfit",
+    clothing: "Another legacy outfit",
+    colorPalette: "Warm pastels",
+  });
+
+  assert.deepEqual(parsed, {
+    visualStyle: "2D illustration",
+    colorPalette: "Warm pastels",
+    rendering: "",
+    backgroundTreatment: "",
+  });
+  assert.doesNotMatch(formatImageThemeBlock(parsed), /Legacy character|Legacy outfit/);
+});
+
 test("serializeImageTheme produces valid JSON string", () => {
   const input = {
     visualStyle: "Cinematic Film",
-    wardrobe: "Black suit",
   };
   const serialized = serializeImageTheme(input);
   const reParsed = JSON.parse(serialized);
   assert.equal(reParsed.visualStyle, "Cinematic Film");
-  assert.equal(reParsed.wardrobe, "Black suit");
-  assert.equal(reParsed.characterIdentity, "");
 });
 
 test("formatImageThemeBlock formats VISUAL IDENTITY section properly", () => {
   const theme = {
     visualStyle: "Cyberpunk neon",
-    characterIdentity: "Cyborg mercenary",
   };
   const block = formatImageThemeBlock(theme);
   assert.match(block, /^VISUAL IDENTITY/);
   assert.match(block, /Visual Style:\nCyberpunk neon/);
-  assert.match(block, /Character Identity:\nCyborg mercenary/);
   assert.doesNotMatch(block, /Wardrobe:/);
 });
 
 test("buildFullImagePrompt compiles focused prompt starting with scene and style directives", () => {
   const theme = {
     visualStyle: "2D illustration",
-    characterIdentity: "Detective",
   };
   const scene = "Walking down a misty alley at midnight";
   const prompt = buildFullImagePrompt(theme, scene);
@@ -100,7 +103,6 @@ test("buildFullImagePrompt compiles focused prompt starting with scene and style
   assert.ok(prompt.startsWith("Walking down a misty alley at midnight"));
   assert.match(prompt, /STYLE & VISUAL DIRECTION:/);
   assert.match(prompt, /Visual Style: 2D illustration/);
-  assert.match(prompt, /Character Identity: Detective/);
   // No bloated meta-instructions
   assert.doesNotMatch(prompt, /IMAGE GENERATION INSTRUCTIONS/);
 });
@@ -138,7 +140,7 @@ test("buildFullImagePrompt includes framing tag at the very top", () => {
   assert.doesNotMatch(prompt, /IMAGE GENERATION INSTRUCTIONS/);
 });
 
-test("shouldIncludeCharacterIdentity and shouldIncludeWardrobe handle 'clean stitching' and 'worms eye' without false positives", () => {
+test("shouldIncludeCharacterDetails and shouldIncludeWardrobe handle 'clean stitching' and 'worms eye' without false positives", () => {
   const footScene = "An extreme close-up highlights the main character's feet resting near the vehicle's floor pedals, showcasing premium, pristine designer sneakers with clean stitching and textured soles. Soft ambient cabin light catches the fine materials of the footwear, casting gentle shadows on the clean floor mat below. The background is softly blurred, emphasizing the sharp focus on the high-end shoes.";
   const camera = {
     shot_type: "extreme_close_up",
@@ -146,13 +148,11 @@ test("shouldIncludeCharacterIdentity and shouldIncludeWardrobe handle 'clean sti
     lens: "100mm macro",
   };
 
-  assert.equal(shouldIncludeCharacterIdentity(footScene, camera), false);
+  assert.equal(shouldIncludeCharacterDetails(footScene, camera), false);
   assert.equal(shouldIncludeWardrobe(footScene, camera), false);
 
   const theme = {
     visualStyle: "Modern 2D digital illustration",
-    characterIdentity: "The Observer is a lean young adult White male with round amber-tinted glasses.",
-    wardrobe: "The Observer wears a burnt-orange button-down overshirt worn over a charcoal T-shirt.",
     rendering: "Clean uniform line-art",
     colorPalette: "Warm whites",
     backgroundTreatment: "Clear depth separation",
@@ -168,20 +168,22 @@ test("shouldIncludeCharacterIdentity and shouldIncludeWardrobe handle 'clean sti
 });
 
 
-test("shouldIncludeCharacterIdentity includes facial traits on medium / portrait shots", () => {
+test("shouldIncludeCharacterDetails includes facial traits on medium / portrait shots", () => {
   const faceScene = "The main character sits behind the steering wheel, looking thoughtfully out the windshield.";
   const camera = { shot_type: "medium_shot", camera_angle: "eye_level" };
 
-  assert.equal(shouldIncludeCharacterIdentity(faceScene, camera), true);
+  assert.equal(shouldIncludeCharacterDetails(faceScene, camera), true);
 
   const theme = {
     visualStyle: "2D animation",
-    characterIdentity: "Young man with amber glasses and messy dark hair",
-    wardrobe: "Orange overshirt and dark pants",
   };
 
-  const compiled = buildFullImagePrompt(theme, faceScene, camera);
-  assert.match(compiled, /amber glasses/);
+  const character = {
+    physicalSpec: "Young man with amber glasses and messy dark hair",
+    wardrobe: "Orange overshirt and dark pants",
+  };
+  const compiled = buildFullImagePrompt(theme, faceScene, camera, character);
+  assert.match(compiled, /Young man with amber glasses/);
   assert.match(compiled, /Orange overshirt/);
 });
 
@@ -226,7 +228,7 @@ test("buildFullImagePrompt injects structured character into scene prompts", () 
 
   const compiled = buildFullImagePrompt(theme, scene, camera, character);
   assert.match(compiled, /Visual Style: Modern 2D illustration/);
-  assert.match(compiled, /Character Identity: Lean young adult male with dark-brown hair/);
+  assert.match(compiled, /Main Character: Lean young adult male with dark-brown hair/);
   assert.match(compiled, /Signature Feature: Signature round amber-tinted glasses/);
   assert.match(compiled, /Wardrobe: Burnt-orange button-down overshirt/);
 });
