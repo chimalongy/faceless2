@@ -66,6 +66,8 @@ export async function GET(request, { params }) {
         t.youtube_video_id AS "youtubeVideoId",
         t.youtube_url AS "youtubeUrl",
         t.youtube_published_at AS "youtubePublishedAt",
+        t.youtube_anaella_post_id AS "youtubeAnaellaPostId",
+        t.youtube_status AS "youtubeStatus",
         t.tiktok_publish_id AS "tiktokPublishId",
         t.tiktok_published_at AS "tiktokPublishedAt",
         t.published_platforms AS "publishedPlatforms",
@@ -208,6 +210,16 @@ export async function PUT(request, { params }) {
       ? (body.youtubePublishedAt || body.youtube_published_at || null)
       : undefined;
 
+    const hasYoutubeAnaellaPostId = "youtubeAnaellaPostId" in body || "youtube_anaella_post_id" in body;
+    const youtubeAnaellaPostIdVal = hasYoutubeAnaellaPostId
+      ? (body.youtubeAnaellaPostId || body.youtube_anaella_post_id || null)
+      : undefined;
+
+    const hasYoutubeStatus = "youtubeStatus" in body || "youtube_status" in body;
+    const youtubeStatusVal = hasYoutubeStatus
+      ? (body.youtubeStatus || body.youtube_status || null)
+      : undefined;
+
     const hasTiktokPublishId = "tiktokPublishId" in body || "tiktok_publish_id" in body;
     const tiktokPublishIdVal = hasTiktokPublishId
       ? (body.tiktokPublishId || body.tiktok_publish_id || null)
@@ -241,6 +253,8 @@ export async function PUT(request, { params }) {
         youtube_video_id = CASE WHEN ${hasYoutubeVideoId} THEN ${youtubeVideoIdVal} ELSE youtube_video_id END,
         youtube_url = CASE WHEN ${hasYoutubeUrl} THEN ${youtubeUrlVal} ELSE youtube_url END,
         youtube_published_at = CASE WHEN ${hasYoutubePublishedAt} THEN ${youtubePublishedAtVal} ELSE youtube_published_at END,
+        youtube_anaella_post_id = CASE WHEN ${hasYoutubeAnaellaPostId} THEN ${youtubeAnaellaPostIdVal} ELSE youtube_anaella_post_id END,
+        youtube_status = CASE WHEN ${hasYoutubeStatus} THEN ${youtubeStatusVal} ELSE youtube_status END,
         tiktok_publish_id = CASE WHEN ${hasTiktokPublishId} THEN ${tiktokPublishIdVal} ELSE tiktok_publish_id END,
         tiktok_published_at = CASE WHEN ${hasTiktokPublishedAt} THEN ${tiktokPublishedAtVal} ELSE tiktok_published_at END,
         published_platforms = CASE WHEN ${hasPublishedPlatforms} THEN ${publishedPlatformsVal}::jsonb ELSE published_platforms END,

@@ -184,6 +184,9 @@ export async function initDbSchema(force = false) {
         youtube_video_id TEXT,
         youtube_url TEXT,
         youtube_published_at TIMESTAMPTZ,
+        youtube_anaella_post_id TEXT,
+        youtube_status TEXT,
+        youtube_scheduled_at TIMESTAMPTZ,
         tiktok_publish_id TEXT,
         tiktok_published_at TIMESTAMPTZ,
         published_platforms JSONB,
@@ -219,6 +222,28 @@ export async function initDbSchema(force = false) {
       await sql`ALTER TABLE topics ADD COLUMN IF NOT EXISTS youtube_video_id TEXT;`;
       await sql`ALTER TABLE topics ADD COLUMN IF NOT EXISTS youtube_url TEXT;`;
       await sql`ALTER TABLE topics ADD COLUMN IF NOT EXISTS youtube_published_at TIMESTAMPTZ;`;
+      await sql`ALTER TABLE topics ADD COLUMN IF NOT EXISTS youtube_anaella_post_id TEXT;`;
+      await sql`ALTER TABLE topics ADD COLUMN IF NOT EXISTS youtube_status TEXT;`;
+      await sql`ALTER TABLE topics ADD COLUMN IF NOT EXISTS youtube_scheduled_at TIMESTAMPTZ;`;
+      await sql`
+        UPDATE topics
+        SET
+          youtube_anaella_post_id = COALESCE(youtube_anaella_post_id, youtube_video_id),
+          youtube_video_id = NULL,
+          youtube_url = NULL,
+          youtube_published_at = NULL,
+          youtube_status = COALESCE(youtube_status, 'publishing')
+        WHERE youtube_video_id IS NOT NULL
+          AND (
+            youtube_video_id !~ '^[A-Za-z0-9_-]{11}$'
+            OR published_platforms #>> '{youtube,anaellaPostId}' = youtube_video_id
+            OR published_platforms #>> '{youtube,results,youtube,anaellaPostId}' = youtube_video_id
+          )
+          AND (
+            youtube_url IS NULL
+            OR youtube_url = 'https://www.youtube.com/watch?v=' || youtube_video_id
+          );
+      `;
       await sql`ALTER TABLE topics ADD COLUMN IF NOT EXISTS tiktok_publish_id TEXT;`;
       await sql`ALTER TABLE topics ADD COLUMN IF NOT EXISTS tiktok_published_at TIMESTAMPTZ;`;
       await sql`ALTER TABLE topics ADD COLUMN IF NOT EXISTS published_platforms JSONB;`;

@@ -1,0 +1,89 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { normalizePosthiveYoutubeResult } from "../src/lib/posthive-youtube.js";
+
+test("normalizes immediate PostHive response without treating Anaella ID as YouTube ID", () => {
+  const result = normalizePosthiveYoutubeResult({
+    success: true,
+    postId: "anaella-post-123",
+    results: {
+      youtube: {
+        success: true,
+        postId: "anaella-post-123",
+        anaellaPostId: "anaella-post-123",
+        status: "publishing",
+        youtubeUrl: null,
+      },
+    },
+  });
+
+  assert.deepEqual(result, {
+    anaellaPostId: "anaella-post-123",
+    status: "publishing",
+    videoId: null,
+    url: null,
+  });
+});
+
+test("normalizes native scheduled response and preserves Anaella scheduling ID", () => {
+  const result = normalizePosthiveYoutubeResult({
+    scheduled: true,
+    results: {
+      youtube: {
+        anaellaPostId: "anaella-scheduled-123",
+        status: "scheduled",
+        scheduledOnYouTube: true,
+      },
+    },
+  });
+
+  assert.equal(result.anaellaPostId, "anaella-scheduled-123");
+  assert.equal(result.status, "scheduled");
+  assert.equal(result.videoId, null);
+});
+
+test("does not mistake PostHive QStash job ID for an Anaella or YouTube ID", () => {
+  const result = normalizePosthiveYoutubeResult({
+    scheduled: true,
+    results: {
+      youtube: {
+        scheduled: true,
+        postId: "posthive-database-job-123",
+      },
+    },
+  });
+
+  assert.equal(result.anaellaPostId, null);
+  assert.equal(result.status, "scheduled");
+  assert.equal(result.videoId, null);
+});
+
+test("extracts a real YouTube video ID from the returned watch URL", () => {
+  const result = normalizePosthiveYoutubeResult({
+    results: {
+      youtube: {
+        status: "published",
+        youtubeUrl: "https://www.youtube.com/watch?v=abcdefghijk",
+      },
+    },
+  });
+
+  assert.equal(result.videoId, "abcdefghijk");
+  assert.equal(result.url, "https://www.youtube.com/watch?v=abcdefghijk");
+  assert.equal(result.status, "published");
+});
+
+test("does not accept an Anaella-style identifier as a YouTube video ID", () => {
+  const result = normalizePosthiveYoutubeResult({
+    results: {
+      youtube: {
+        status: "publishing",
+        videoId: "anaella-post-123",
+      },
+    },
+  });
+
+  assert.equal(result.videoId, null);
+  assert.equal(result.url, null);
+  assert.equal(result.status, "publishing");
+});

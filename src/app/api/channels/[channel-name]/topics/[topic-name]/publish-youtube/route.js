@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getDbSql, initDbSchema } from "@/lib/db";
+import { normalizePosthiveYoutubeResult } from "@/lib/posthive-youtube";
 
 /**
  * Resolve PostersHive API URL & Token from channel settings or environment.
@@ -224,7 +225,11 @@ export async function POST(request, { params }) {
     }
 
     // Titles, Descriptions, Tags
-    const postTitle = (body.title || item.topicTitle || "Faceless Video").trim();
+    const requestedTitle = String(body.title || item.topicTitle || "Faceless Video").trim();
+    const shortSuffix = isShort && !requestedTitle.toLowerCase().includes("#shorts") ? " #Shorts" : "";
+    const postTitle = shortSuffix
+      ? `${requestedTitle.slice(0, 100 - shortSuffix.length).trimEnd()}${shortSuffix}`
+      : requestedTitle.slice(0, 100);
     const rawDescription = (
       body.description ||
       item.storyDescription ||
@@ -251,6 +256,21 @@ export async function POST(request, { params }) {
 
     // Privacy & Scheduling options
     const scheduledAt = body.scheduledAt || body.scheduled_at || null;
+    if (scheduledAt) {
+      const scheduledTime = new Date(scheduledAt);
+      if (Number.isNaN(scheduledTime.getTime())) {
+        return NextResponse.json(
+          { error: "scheduledAt must be a valid ISO 8601 date." },
+          { status: 400 }
+        );
+      }
+      if (scheduledTime.getTime() < Date.now() + 2 * 60 * 1000) {
+        return NextResponse.json(
+          { error: "scheduledAt must be at least 2 minutes in the future." },
+          { status: 400 }
+        );
+      }
+    }
     const youtubeUploadPrivate = Boolean(body.youtubeUploadPrivate || body.upload_as_private);
     const privacyStatus = youtubeUploadPrivate ? "private" : (body.privacyStatus || body.privacy_status || "public");
 
@@ -345,20 +365,32 @@ export async function POST(request, { params }) {
 
     // Extract returned IDs
     const ytData = platformResults.youtube;
-    const ytPostId = ytData?.postId || ytData?.results?.youtube?.postId || ytData?.id;
-    const ytUrl = ytPostId ? `https://www.youtube.com/watch?v=${ytPostId}` : null;
+    const ytResult = selectedPlatforms.includes("youtube") && ytData && ytData.success !== false && !ytData.error
+      ? normalizePosthiveYoutubeResult(ytData, { scheduled: Boolean(scheduledAt) })
+      : null;
+    const ytAnaellaPostId = ytResult?.anaellaPostId || null;
+    const ytVideoId = ytResult?.videoId || null;
+    const ytUrl = ytResult?.url || null;
+    const ytStatus = ytResult?.status || null;
 
     const ttData = platformResults.tiktok;
     const ttPostId = ttData?.postId || ttData?.results?.tiktok?.postId || ttData?.id;
 
     // Persist published status in Neon DB
-    if (ytPostId || ttPostId) {
+    if (ytResult || ttPostId) {
       await sql`
         UPDATE topics
         SET
-          youtube_video_id = COALESCE(${ytPostId || null}, youtube_video_id),
+          youtube_video_id = COALESCE(${ytVideoId}, youtube_video_id),
           youtube_url = COALESCE(${ytUrl || null}, youtube_url),
-          youtube_published_at = ${ytPostId ? sql`NOW()` : sql`youtube_published_at`},
+          youtube_published_at = ${ytStatus === "published" && (ytVideoId || ytUrl) ? sql`NOW()` : sql`youtube_published_at`},
+          youtube_anaella_post_id = COALESCE(${ytAnaellaPostId}, youtube_anaella_post_id),
+          youtube_status = COALESCE(${ytStatus}, youtube_status),
+          youtube_scheduled_at = CASE
+            WHEN ${Boolean(ytResult) && ytStatus === "scheduled"} THEN ${scheduledAt}::timestamptz
+            WHEN ${Boolean(ytResult)} THEN NULL
+            ELSE youtube_scheduled_at
+          END,
           tiktok_publish_id = COALESCE(${ttPostId || null}, tiktok_publish_id),
           tiktok_published_at = ${ttPostId ? sql`NOW()` : sql`tiktok_published_at`},
           published_platforms = ${JSON.stringify(platformResults)},
@@ -373,7 +405,9 @@ export async function POST(request, { params }) {
       scheduled: isScheduled,
       scheduledAt,
       platforms: selectedPlatforms,
-      youtubeVideoId: ytPostId || null,
+      youtubeAnaellaPostId: ytAnaellaPostId,
+      youtubeStatus: ytStatus,
+      youtubeVideoId: ytVideoId,
       youtubeUrl: ytUrl || null,
       tiktokPostId: ttPostId || null,
       privacyStatus,

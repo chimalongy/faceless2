@@ -139,6 +139,8 @@ export default function TopicStudioPage() {
   const [youtubeVideoId, setYoutubeVideoId] = useState(null);
   const [youtubeUrl, setYoutubeUrl] = useState(null);
   const [youtubePublishedAt, setYoutubePublishedAt] = useState(null);
+  const [youtubeAnaellaPostId, setYoutubeAnaellaPostId] = useState(null);
+  const [youtubeStatus, setYoutubeStatus] = useState(null);
   const [tiktokPublishId, setTiktokPublishId] = useState(null);
   const [tiktokPublishedAt, setTiktokPublishedAt] = useState(null);
   const [publishedPlatforms, setPublishedPlatforms] = useState({});
@@ -254,11 +256,13 @@ export default function TopicStudioPage() {
 
             if (t.storyDescription) setStoryDescription(t.storyDescription);
             if (t.postershiveApi) setPostershiveApi(t.postershiveApi);
-            if (t.youtubeVideoId) setYoutubeVideoId(t.youtubeVideoId);
-            if (t.youtubeUrl) setYoutubeUrl(t.youtubeUrl);
-            if (t.youtubePublishedAt) setYoutubePublishedAt(t.youtubePublishedAt);
-            if (t.tiktokPublishId) setTiktokPublishId(t.tiktokPublishId);
-            if (t.tiktokPublishedAt) setTiktokPublishedAt(t.tiktokPublishedAt);
+            setYoutubeVideoId(t.youtubeVideoId || null);
+            setYoutubeUrl(t.youtubeUrl || null);
+            setYoutubePublishedAt(t.youtubePublishedAt || null);
+            setYoutubeAnaellaPostId(t.youtubeAnaellaPostId || null);
+            setYoutubeStatus(t.youtubeStatus || null);
+            setTiktokPublishId(t.tiktokPublishId || null);
+            setTiktokPublishedAt(t.tiktokPublishedAt || null);
             if (t.publishedPlatforms) setPublishedPlatforms(t.publishedPlatforms);
 
             // Populate assets from database
@@ -2739,6 +2743,8 @@ export default function TopicStudioPage() {
               youtubeVideoId={youtubeVideoId}
               youtubeUrl={youtubeUrl}
               youtubePublishedAt={youtubePublishedAt}
+              youtubeAnaellaPostId={youtubeAnaellaPostId}
+              youtubeStatus={youtubeStatus}
               tiktokPublishId={tiktokPublishId}
               tiktokPublishedAt={tiktokPublishedAt}
               publishedPlatforms={publishedPlatforms}
@@ -2748,15 +2754,19 @@ export default function TopicStudioPage() {
               setShortsOverlayText={setShortsOverlayText}
               showShortsTitleOverlay={showShortsTitleOverlay}
               setShowShortsTitleOverlay={setShowShortsTitleOverlay}
-              onYoutubePublished={({ youtubeVideoId, youtubeUrl, youtubePublishedAt }) => {
-                setYoutubeVideoId(youtubeVideoId);
-                setYoutubeUrl(youtubeUrl);
-                setYoutubePublishedAt(youtubePublishedAt);
+              onYoutubePublished={({ youtubeVideoId, youtubeUrl, youtubePublishedAt, youtubeAnaellaPostId, youtubeStatus }) => {
+                if (youtubeVideoId) setYoutubeVideoId(youtubeVideoId);
+                if (youtubeUrl) setYoutubeUrl(youtubeUrl);
+                if (youtubePublishedAt) setYoutubePublishedAt(youtubePublishedAt);
+                setYoutubeAnaellaPostId(youtubeAnaellaPostId || null);
+                setYoutubeStatus(youtubeStatus || null);
               }}
               onPlatformsPublished={(data) => {
                 if (data.youtubeVideoId) setYoutubeVideoId(data.youtubeVideoId);
                 if (data.youtubeUrl) setYoutubeUrl(data.youtubeUrl);
                 if (data.youtubePublishedAt) setYoutubePublishedAt(data.youtubePublishedAt);
+                if ("youtubeAnaellaPostId" in data) setYoutubeAnaellaPostId(data.youtubeAnaellaPostId);
+                if ("youtubeStatus" in data) setYoutubeStatus(data.youtubeStatus);
                 if (data.tiktokPublishId) setTiktokPublishId(data.tiktokPublishId);
                 if (data.tiktokPublishedAt) setTiktokPublishedAt(data.tiktokPublishedAt);
                 if (data.publishedPlatforms) setPublishedPlatforms(data.publishedPlatforms);

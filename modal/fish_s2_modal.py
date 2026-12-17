@@ -538,7 +538,7 @@ def _append_bulk_audio_job_result(cursor, context: dict, result: dict):
     image=image,
     gpu="T4",
     volumes={"/models": model_volume, "/voices": voice_volume},
-    timeout=3600,
+    timeout=7200,
     startup_timeout=1800,
     max_containers=1,
 )

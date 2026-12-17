@@ -70,6 +70,8 @@ export default function CompletedVideoTab({
   youtubeVideoId: initialYoutubeVideoId,
   youtubeUrl: initialYoutubeUrl,
   youtubePublishedAt: initialYoutubePublishedAt,
+  youtubeAnaellaPostId: initialYoutubeAnaellaPostId,
+  youtubeStatus: initialYoutubeStatus,
   tiktokPublishId: initialTiktokPublishId,
   tiktokPublishedAt: initialTiktokPublishedAt,
   publishedPlatforms: initialPublishedPlatforms,
@@ -111,9 +113,14 @@ export default function CompletedVideoTab({
   const [youtubeVideoId, setYoutubeVideoId] = useState(initialYoutubeVideoId || null);
   const [youtubeUrl, setYoutubeUrl] = useState(initialYoutubeUrl || null);
   const [youtubePublishedAt, setYoutubePublishedAt] = useState(initialYoutubePublishedAt || null);
+  const [youtubeAnaellaPostId, setYoutubeAnaellaPostId] = useState(initialYoutubeAnaellaPostId || null);
+  const [youtubeStatus, setYoutubeStatus] = useState(initialYoutubeStatus || null);
   const [tiktokPublishId, setTiktokPublishId] = useState(initialTiktokPublishId || null);
   const [tiktokPublishedAt, setTiktokPublishedAt] = useState(initialTiktokPublishedAt || null);
   const [publishedPlatforms, setPublishedPlatforms] = useState(initialPublishedPlatforms || {});
+  const isYoutubePublished = Boolean(
+    (youtubeVideoId || youtubeUrl) && (!youtubeStatus || youtubeStatus === "published")
+  );
 
   const [publishModalOpen, setPublishModalOpen] = useState(false);
   const [isPublishing, setIsPublishing] = useState(false);
@@ -141,10 +148,12 @@ export default function CompletedVideoTab({
     if (initialYoutubeVideoId) setYoutubeVideoId(initialYoutubeVideoId);
     if (initialYoutubeUrl) setYoutubeUrl(initialYoutubeUrl);
     if (initialYoutubePublishedAt) setYoutubePublishedAt(initialYoutubePublishedAt);
+    setYoutubeAnaellaPostId(initialYoutubeAnaellaPostId || null);
+    setYoutubeStatus(initialYoutubeStatus || null);
     if (initialTiktokPublishId) setTiktokPublishId(initialTiktokPublishId);
     if (initialTiktokPublishedAt) setTiktokPublishedAt(initialTiktokPublishedAt);
     if (initialPublishedPlatforms) setPublishedPlatforms(initialPublishedPlatforms);
-  }, [initialYoutubeVideoId, initialYoutubeUrl, initialYoutubePublishedAt, initialTiktokPublishId, initialTiktokPublishedAt, initialPublishedPlatforms]);
+  }, [initialYoutubeVideoId, initialYoutubeUrl, initialYoutubePublishedAt, initialYoutubeAnaellaPostId, initialYoutubeStatus, initialTiktokPublishId, initialTiktokPublishedAt, initialPublishedPlatforms]);
 
   useEffect(() => {
     if (topicTitle && !customTitle) {
@@ -384,8 +393,8 @@ export default function CompletedVideoTab({
 
     if (isScheduled) {
       const scheduledTime = new Date(scheduledDateTime).getTime();
-      if (scheduledTime <= Date.now() + 60 * 1000) {
-        setPublishError("Scheduled time must be at least a few minutes in the future.");
+      if (scheduledTime <= Date.now() + 5 * 60 * 1000) {
+        setPublishError("Scheduled time must be at least 5 minutes in the future.");
         return;
       }
     }
@@ -396,7 +405,10 @@ export default function CompletedVideoTab({
       const endpoint = `/api/channels/${channelSlug}/topics/${topicSlug}/publish-youtube`;
       let finalTitle = (customTitle.trim() || topicTitle).trim();
       if (isShort && !finalTitle.toLowerCase().includes("#shorts")) {
-        finalTitle = `${finalTitle} #Shorts`;
+        const suffix = " #Shorts";
+        finalTitle = `${finalTitle.slice(0, 100 - suffix.length).trimEnd()}${suffix}`;
+      } else {
+        finalTitle = finalTitle.slice(0, 100);
       }
 
       const scheduledIso = isScheduled && scheduledDateTime ? new Date(scheduledDateTime).toISOString() : null;
@@ -428,21 +440,32 @@ export default function CompletedVideoTab({
 
       setPublishResults(data);
       const publishedDate = new Date().toISOString();
-
-      let ytId = null;
-      let ytLink = null;
-      if (data.youtube) {
-        ytId = data.youtube.videoId || null;
-        ytLink = data.youtube.url || (ytId ? `https://www.youtube.com/watch?v=${ytId}` : null);
-      } else if (data.postId) {
-        ytId = data.postId;
-        ytLink = data.youtubeUrl || `https://www.youtube.com/watch?v=${ytId}`;
-      }
+      const youtubeResult = data.results?.youtube?.results?.youtube || data.results?.youtube || {};
+      const ytId = data.youtubeVideoId || youtubeResult.youtubeVideoId || youtubeResult.videoId || null;
+      const ytLink = data.youtubeUrl || youtubeResult.youtubeUrl || youtubeResult.url || (
+        ytId ? `https://www.youtube.com/watch?v=${ytId}` : null
+      );
+      const ytAnaellaId =
+        data.youtubeAnaellaPostId ||
+        youtubeResult.anaellaPostId ||
+        (youtubeResult.scheduledOnYouTube ? youtubeResult.postId : null) ||
+        null;
+      const ytStatus = data.youtubeStatus || (
+        isScheduled ? "scheduled" : ytId || ytLink ? "published" : "publishing"
+      );
 
       if (ytId) {
         setYoutubeVideoId(ytId);
-        if (ytLink) setYoutubeUrl(ytLink);
+      }
+      if (ytLink) {
+        setYoutubeUrl(ytLink);
+      }
+      if ((ytId || ytLink) && ytStatus === "published") {
         setYoutubePublishedAt(publishedDate);
+      }
+      if (selectedPlatforms.includes("youtube")) {
+        setYoutubeAnaellaPostId(ytAnaellaId);
+        setYoutubeStatus(ytStatus);
       }
 
       let ttId = null;
@@ -454,13 +477,15 @@ export default function CompletedVideoTab({
 
       const updatedPublishedPlatforms = {
         ...(publishedPlatforms || {}),
-        ...(data.platforms || {}),
+        ...(data.results || {}),
       };
       setPublishedPlatforms(updatedPublishedPlatforms);
 
       const platformsLabel = selectedPlatforms.map((p) => p.toUpperCase()).join(" & ");
       const successMsg = isScheduled
         ? `Scheduled successfully on ${platformsLabel} for ${new Date(scheduledIso).toLocaleString()}!`
+        : selectedPlatforms.includes("youtube") && !ytId && !ytLink
+        ? "YouTube upload submitted to PostHive and is processing."
         : `Successfully published to ${platformsLabel}!`;
 
       setPublishSuccess(successMsg);
@@ -470,18 +495,28 @@ export default function CompletedVideoTab({
         onPlatformsPublished({
           youtubeVideoId: ytId || youtubeVideoId,
           youtubeUrl: ytLink || youtubeUrl,
-          youtubePublishedAt: ytId ? publishedDate : youtubePublishedAt,
+          youtubePublishedAt: ytStatus === "published" && (ytId || ytLink)
+            ? publishedDate
+            : youtubePublishedAt,
+          youtubeAnaellaPostId: selectedPlatforms.includes("youtube")
+            ? ytAnaellaId
+            : youtubeAnaellaPostId,
+          youtubeStatus: selectedPlatforms.includes("youtube") ? ytStatus : youtubeStatus,
           tiktokPublishId: ttId || tiktokPublishId,
           tiktokPublishedAt: ttId ? publishedDate : tiktokPublishedAt,
           publishedPlatforms: updatedPublishedPlatforms,
         });
       }
 
-      if (onYoutubePublished && ytId) {
+      if (onYoutubePublished && (ytId || ytLink || selectedPlatforms.includes("youtube"))) {
         onYoutubePublished({
-          youtubeVideoId: ytId,
-          youtubeUrl: ytLink,
-          youtubePublishedAt: publishedDate,
+          youtubeVideoId: ytId || youtubeVideoId,
+          youtubeUrl: ytLink || youtubeUrl,
+          youtubePublishedAt: ytStatus === "published" && (ytId || ytLink)
+            ? publishedDate
+            : youtubePublishedAt,
+          youtubeAnaellaPostId: ytAnaellaId,
+          youtubeStatus: ytStatus,
         });
       }
 
@@ -1012,15 +1047,23 @@ export default function CompletedVideoTab({
               <div className="flex items-center gap-1.5">
                 <span
                   className={`px-2 py-0.5 text-[10px] font-mono uppercase font-semibold border ${
-                    youtubeVideoId || tiktokPublishId
+                    isYoutubePublished || tiktokPublishId
                       ? "bg-emerald-50 text-emerald-700 border-emerald-300"
                       : "bg-slate-100 text-slate-600 border-slate-300"
                   }`}
                 >
-                  {youtubeVideoId && tiktokPublishId
+                  {youtubeStatus === "scheduled"
+                    ? "YT Scheduled"
+                    : youtubeStatus === "failed"
+                    ? "YT Failed"
+                    : youtubeStatus === "publishing"
+                    ? "YT Processing"
+                    : isYoutubePublished && tiktokPublishId
                     ? "Distributed"
-                    : youtubeVideoId
+                    : isYoutubePublished
                     ? "YT Live"
+                    : youtubeStatus
+                    ? "YT Processing"
                     : tiktokPublishId
                     ? "TT Live"
                     : "Draft"}
@@ -1061,20 +1104,45 @@ export default function CompletedVideoTab({
               )}
             </div>
 
+            {youtubeStatus && youtubeStatus !== "published" && (
+              <div className="p-3 bg-amber-50 border border-amber-200 text-xs space-y-1">
+                <p className="font-semibold text-amber-900">
+                  {youtubeStatus === "scheduled"
+                    ? "YouTube upload scheduled"
+                    : youtubeStatus === "failed"
+                    ? "Latest YouTube upload failed"
+                    : "YouTube upload is processing"}
+                </p>
+                {youtubeAnaellaPostId && (
+                  <p className="text-[10px] font-mono text-amber-800">
+                    Anaella post: {youtubeAnaellaPostId}
+                  </p>
+                )}
+              </div>
+            )}
+
             {/* Live Published Status View: YouTube */}
-            {youtubeVideoId && (
-              <div className="p-3 bg-emerald-50/70 border border-emerald-300 space-y-2 text-xs animate-fade-in">
+            {(youtubeVideoId || youtubeUrl) && (
+              <div className={`p-3 ${isYoutubePublished ? "bg-emerald-50/70 border-emerald-300" : "bg-sky-50 border-sky-300"} border space-y-2 text-xs animate-fade-in`}>
                 <div className="flex items-center justify-between">
                   <span className="font-semibold text-emerald-900 flex items-center gap-1.5">
                     <Youtube size={14} className="text-red-600" />
-                    <span>Live on YouTube</span>
+                    <span>
+                      {isYoutubePublished
+                        ? "Live on YouTube"
+                        : youtubeStatus === "failed"
+                        ? "Previously published on YouTube"
+                        : "YouTube video submitted"}
+                    </span>
                   </span>
-                  <span className="font-mono text-[10px] text-emerald-800 bg-emerald-100/80 px-2 py-0.5 rounded">
-                    ID: {youtubeVideoId}
-                  </span>
+                  {youtubeVideoId && (
+                    <span className="font-mono text-[10px] text-emerald-800 bg-emerald-100/80 px-2 py-0.5 rounded">
+                      ID: {youtubeVideoId}
+                    </span>
+                  )}
                 </div>
 
-                {youtubePublishedAt && (
+                {isYoutubePublished && youtubePublishedAt && (
                   <p className="text-[10px] font-mono text-emerald-700 flex items-center gap-1">
                     <Calendar size={10} />
                     <span>Published: {new Date(youtubePublishedAt).toLocaleDateString()}</span>
@@ -1133,7 +1201,7 @@ export default function CompletedVideoTab({
               onClick={openPublishModal}
               className={`w-full py-2.5 px-4 rounded-none font-semibold text-xs flex items-center justify-center gap-2 transition-all cursor-pointer ${
                 hasMaster
-                  ? youtubeVideoId || tiktokPublishId
+                  ?                                     youtubeVideoId || youtubeUrl || tiktokPublishId
                     ? "bg-slate-900 hover:bg-slate-800 text-white border border-slate-700 shadow-xs"
                     : "bg-signal hover:bg-signal-hover text-white shadow-xs"
                   : "bg-ink/10 text-ink-muted cursor-not-allowed opacity-50"
@@ -1144,7 +1212,7 @@ export default function CompletedVideoTab({
                   <Loader2 size={14} className="animate-spin" />
                   <span>Publishing via PostersHive...</span>
                 </>
-              ) : youtubeVideoId || tiktokPublishId ? (
+              ) : youtubeVideoId || youtubeUrl || tiktokPublishId ? (
                 <>
                   <RotateCcw size={14} />
                   <span>Re-publish / Schedule on Socials</span>
