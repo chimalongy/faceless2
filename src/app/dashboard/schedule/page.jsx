@@ -8,6 +8,9 @@ import {
   Film,
   GripVertical,
   Loader2,
+  RefreshCw,
+  ExternalLink,
+  X,
   Youtube,
 } from "lucide-react";
 import Link from "next/link";
@@ -50,6 +53,8 @@ export default function SchedulePage() {
   const [channelSlug, setChannelSlug] = useState("");
   const [videos, setVideos] = useState([]);
   const [scheduled, setScheduled] = useState([]);
+  const [posted, setPosted] = useState([]);
+  const [payloadTopic, setPayloadTopic] = useState(null);
   const [month, setMonth] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1));
   const [selectedDate, setSelectedDate] = useState(() => dateKey(new Date()));
   const [publishTime, setPublishTime] = useState("10:00");
@@ -69,6 +74,15 @@ export default function SchedulePage() {
     }
     return events;
   }, [scheduled]);
+  const postedByDay = useMemo(() => {
+    const events = new Map();
+    for (const topic of posted) {
+      if (!topic.youtubePublishedAt) continue;
+      const key = dateKey(new Date(topic.youtubePublishedAt));
+      events.set(key, [...(events.get(key) || []), topic]);
+    }
+    return events;
+  }, [posted]);
 
   useEffect(() => {
     let active = true;
@@ -99,6 +113,7 @@ export default function SchedulePage() {
     if (!slug) {
       setVideos([]);
       setScheduled([]);
+      setPosted([]);
       return;
     }
     setLoadingSchedule(true);
@@ -109,6 +124,7 @@ export default function SchedulePage() {
       if (!response.ok) throw new Error(data.error || "Could not load scheduled videos.");
       setVideos(Array.isArray(data.videos) ? data.videos : []);
       setScheduled(Array.isArray(data.scheduled) ? data.scheduled : []);
+      setPosted(Array.isArray(data.posted) ? data.posted : []);
     } catch (loadError) {
       setError(loadError.message || "Could not load scheduled videos.");
     } finally {
@@ -119,6 +135,40 @@ export default function SchedulePage() {
   useEffect(() => {
     if (channelSlug) loadSchedule(channelSlug);
   }, [channelSlug]);
+
+  async function repostVideo(topic) {
+    if (!channelSlug || schedulingTopicId) return;
+    setSchedulingTopicId(topic.topicId);
+    setError("");
+    setNotice("");
+    try {
+      const response = await fetch(
+        `/api/channels/${encodeURIComponent(channelSlug)}/topics/${encodeURIComponent(topic.slug)}/publish-youtube`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            platforms: ["youtube"],
+            title: topic.title,
+            description: topic.storyDescription,
+            privacyStatus: "public",
+            youtubeUploadPrivate: false,
+          }),
+        }
+      );
+      const data = await response.json();
+      if (!response.ok || data.error || data.success === false) {
+        throw new Error(data.error || data.message || "Could not repost this video.");
+      }
+      setNotice(`Reposted "${topic.title}" successfully.`);
+      setPayloadTopic(null);
+      await loadSchedule(channelSlug);
+    } catch (repostError) {
+      setError(repostError.message || "Could not repost this video.");
+    } finally {
+      setSchedulingTopicId(null);
+    }
+  }
 
   async function scheduleVideo(topic, dayKey) {
     if (!channelSlug || schedulingTopicId) return;
@@ -173,6 +223,10 @@ export default function SchedulePage() {
 
   const selectedChannel = channels.find((channel) => channel.slug === channelSlug);
   const todayKey = dateKey(new Date());
+  const payloadTopicPayloads =
+    payloadTopic?.publishedPlatforms?.posthivePayloads ||
+    payloadTopic?.publishedPlatforms?.payloads ||
+    null;
 
   return (
     <div className="space-y-6 animate-card-rise">
@@ -270,6 +324,7 @@ export default function SchedulePage() {
                 const isPast = key < todayKey;
                 const isSelected = key === selectedDate;
                 const dayEvents = scheduledByDay.get(key) || [];
+                const postedEvents = postedByDay.get(key) || [];
                 return (
                   <div
                     key={key}
@@ -292,16 +347,34 @@ export default function SchedulePage() {
                     </div>
                     <div className="space-y-1">
                       {dayEvents.map((topic) => (
-                        <Link
+                        <button
                           key={topic.topicId}
-                          href={`/dashboard/channels/${channelSlug}/topic/${topic.slug}`}
-                          onClick={(event) => event.stopPropagation()}
+                          type="button"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            setPayloadTopic(topic);
+                          }}
                           className="block truncate border-l-2 border-red-500 bg-red-50 px-1.5 py-1 text-left text-[10px] leading-tight text-red-900 hover:bg-red-100 sm:text-xs"
                           title={`${formatEventTime(topic.youtubeScheduledAt)} · ${topic.title}`}
                         >
                           <span className="mr-1 font-mono">{formatEventTime(topic.youtubeScheduledAt)}</span>
                           {topic.title}
-                        </Link>
+                        </button>
+                      ))}
+                      {postedEvents.map((topic) => (
+                        <button
+                          key={`posted-${topic.topicId}`}
+                          type="button"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            setPayloadTopic(topic);
+                          }}
+                          className="block w-full truncate border-l-2 border-emerald-500 bg-emerald-50 px-1.5 py-1 text-left text-[10px] leading-tight text-emerald-900 hover:bg-emerald-100 sm:text-xs"
+                          title={`Posted · ${topic.title}`}
+                        >
+                          <span className="mr-1 font-mono">POSTED</span>
+                          {topic.title}
+                        </button>
                       ))}
                     </div>
                   </div>
@@ -311,6 +384,8 @@ export default function SchedulePage() {
             <div className="flex items-center gap-2 px-4 py-3 text-[11px] text-ink-muted">
               <span className="h-2.5 w-2.5 bg-red-500" />
               YouTube scheduled
+              <span className="ml-3 h-2.5 w-2.5 bg-emerald-500" />
+              Posted
               {loadingSchedule && <Loader2 size={13} className="ml-auto animate-spin text-signal" />}
             </div>
           </section>
@@ -356,10 +431,11 @@ export default function SchedulePage() {
                   <div className="flex items-start gap-2">
                     <GripVertical size={16} className="mt-0.5 shrink-0 cursor-grab text-ink-muted/60" />
                     <div className="min-w-0 flex-1">
-                      <Link
-                        href={`/dashboard/channels/${channelSlug}/topic/${topic.slug}`}
+                      <button
+                        type="button"
+                        onClick={() => setPayloadTopic(topic)}
                         className="line-clamp-2 text-sm font-semibold text-ink hover:text-signal"
-                      >{topic.title}</Link>
+                      >{topic.title}</button>
                       <p className="mt-1 flex items-center gap-1 text-[10px] uppercase tracking-wide text-ink-muted">
                         <Film size={11} /> {topic.videoType === "short" ? "Short" : "Longform"}
                       </p>
@@ -378,6 +454,121 @@ export default function SchedulePage() {
                   </button>
                 </article>
               ))}
+              {posted.length > 0 && (
+                <div className="border-t border-line pt-3">
+                  <p className="mb-2 px-1 text-[10px] font-mono font-semibold uppercase tracking-wider text-emerald-700">Posted videos</p>
+                  {posted.map((topic) => (
+                    <article
+                      key={`posted-list-${topic.topicId}`}
+                      className="mb-3 border border-emerald-200 bg-emerald-50/40 p-3"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => setPayloadTopic(topic)}
+                        className="w-full text-left"
+                      >
+                        <span className="mb-1 inline-flex border border-emerald-300 bg-emerald-100 px-1.5 py-0.5 text-[9px] font-mono font-semibold uppercase text-emerald-800">Posted</span>
+                        <span className="line-clamp-2 block text-sm font-semibold text-ink hover:text-signal">{topic.title}</span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={Boolean(schedulingTopicId)}
+                        onClick={() => scheduleVideo(topic, selectedDate)}
+                        className="mt-3 flex w-full items-center justify-center gap-2 border border-emerald-300 bg-white px-3 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-600 hover:text-white disabled:cursor-wait disabled:opacity-60"
+                      >
+                        <RefreshCw size={13} />
+                        Reschedule from selected day
+                      </button>
+                    </article>
+                  ))}
+                </div>
+              )}
+
+              {payloadTopic && (
+                <div
+                  className="fixed inset-0 z-[9999] flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-sm"
+                  onClick={(event) => {
+                    if (event.target === event.currentTarget) setPayloadTopic(null);
+                  }}
+                >
+                  <section
+                    role="dialog"
+                    aria-modal="true"
+                    aria-label={`Post payload for ${payloadTopic.title}`}
+                    className="flex max-h-[85vh] w-full max-w-3xl flex-col border border-line bg-paper-card shadow-2xl"
+                  >
+                    <header className="flex items-start justify-between border-b border-line px-5 py-4">
+                      <div className="min-w-0 pr-4">
+                        <div className="mb-1 flex items-center gap-2">
+                          <span className={`border px-1.5 py-0.5 text-[9px] font-mono font-semibold uppercase ${
+                            payloadTopic.youtubeStatus === "scheduled"
+                              ? "border-red-200 bg-red-50 text-red-700"
+                              : "border-emerald-200 bg-emerald-50 text-emerald-700"
+                          }`}>
+                            {payloadTopic.youtubeStatus === "scheduled" ? "Scheduled" : "Posted"}
+                          </span>
+                        </div>
+                        <h2 className="truncate text-lg font-semibold text-ink">{payloadTopic.title}</h2>
+                        <p className="mt-1 text-xs text-ink-muted">PostersHive payload</p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setPayloadTopic(null)}
+                        className="p-1.5 text-ink-muted hover:bg-ink/5 hover:text-ink"
+                        aria-label="Close payload modal"
+                      >
+                        <X size={18} />
+                      </button>
+                    </header>
+
+                    <div className="min-h-0 flex-1 overflow-auto p-5">
+                      {payloadTopicPayloads ? (
+                        <pre className="overflow-auto border border-line bg-slate-950 p-4 text-xs leading-relaxed text-slate-100">
+                          {JSON.stringify(payloadTopicPayloads, null, 2)}
+                        </pre>
+                      ) : (
+                        <div className="border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+                          No saved PostersHive payload is available for this older post.
+                        </div>
+                      )}
+                    </div>
+
+                    <footer className="flex flex-wrap items-center justify-end gap-2 border-t border-line px-5 py-4">
+                      <button
+                        type="button"
+                        disabled={Boolean(schedulingTopicId)}
+                        onClick={() => repostVideo(payloadTopic)}
+                        className="inline-flex items-center gap-2 border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-600 hover:text-white disabled:cursor-wait disabled:opacity-60"
+                      >
+                        {schedulingTopicId === payloadTopic.topicId
+                          ? <Loader2 size={14} className="animate-spin" />
+                          : <RefreshCw size={14} />}
+                        Repost now
+                      </button>
+                      <button
+                        type="button"
+                        disabled={Boolean(schedulingTopicId)}
+                        onClick={() => {
+                          scheduleVideo(payloadTopic, selectedDate);
+                          setPayloadTopic(null);
+                        }}
+                        className="inline-flex items-center gap-2 border border-red-300 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 hover:bg-red-600 hover:text-white disabled:cursor-wait disabled:opacity-60"
+                      >
+                        <CalendarDays size={14} />
+                        Reschedule
+                      </button>
+                      <Link
+                        href={`/dashboard/channels/${channelSlug}/topic/${payloadTopic.slug}`}
+                        onClick={() => setPayloadTopic(null)}
+                        className="inline-flex items-center gap-2 bg-signal px-4 py-2 text-xs font-semibold text-white hover:bg-signal-hover"
+                      >
+                        <ExternalLink size={14} />
+                        Open Studio
+                      </Link>
+                    </footer>
+                  </section>
+                </div>
+              )}
             </div>
           </aside>
         </div>

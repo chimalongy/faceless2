@@ -23,7 +23,9 @@ export async function GET(request, { params }) {
         t.youtube_video_id AS "youtubeVideoId",
         t.youtube_url AS "youtubeUrl",
         t.youtube_status AS "youtubeStatus",
-        t.youtube_scheduled_at AS "youtubeScheduledAt"
+        t.youtube_scheduled_at AS "youtubeScheduledAt",
+        t.youtube_published_at AS "youtubePublishedAt",
+        t.published_platforms AS "publishedPlatforms"
       FROM topics t
       JOIN channels c ON c.id = t.channel_id
       WHERE c.slug = ${channelSlug}
@@ -39,10 +41,21 @@ export async function GET(request, { params }) {
     `;
 
     const scheduled = [];
+    const posted = [];
     const videos = [];
     for (const topic of topics || []) {
       if (topic.youtubeStatus === "scheduled" && topic.youtubeScheduledAt) {
         scheduled.push(topic);
+      } else if (
+        topic.youtubeStatus === "published" ||
+        topic.youtubeStatus === "posted" ||
+        topic.youtubeStatus === "live" ||
+        topic.youtubeVideoId ||
+        topic.youtubeUrl ||
+        topic.youtubePublishedAt ||
+        topic.publishedPlatforms
+      ) {
+        posted.push(topic);
       } else if (
         !topic.youtubeVideoId &&
         !topic.youtubeUrl &&
@@ -52,7 +65,7 @@ export async function GET(request, { params }) {
       }
     }
 
-    return NextResponse.json({ videos, scheduled });
+    return NextResponse.json({ videos, scheduled, posted });
   } catch (error) {
     console.error("Error fetching channel schedule:", error);
     return NextResponse.json(

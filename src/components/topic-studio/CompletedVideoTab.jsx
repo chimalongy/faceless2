@@ -139,6 +139,9 @@ export default function CompletedVideoTab({
   const [scheduledDateTime, setScheduledDateTime] = useState("");
   const [youtubePrivacy, setYoutubePrivacy] = useState("public");
   const [youtubeUploadPrivate, setYoutubeUploadPrivate] = useState(true);
+  const [youtubeCategoryId, setYoutubeCategoryId] = useState("");
+  const [youtubeMadeForKids, setYoutubeMadeForKids] = useState("");
+  const [youtubeAiGenerated, setYoutubeAiGenerated] = useState("");
 
   useEffect(() => {
     setMounted(true);
@@ -421,6 +424,9 @@ export default function CompletedVideoTab({
         scheduledAt: scheduledIso,
         privacyStatus: isScheduled && youtubeUploadPrivate ? "private" : youtubePrivacy,
         youtubeUploadPrivate: isScheduled ? youtubeUploadPrivate : (youtubePrivacy === "private"),
+        ...(youtubeCategoryId.trim() ? { categoryId: youtubeCategoryId.trim() } : {}),
+        ...(youtubeMadeForKids !== "" ? { madeForKids: youtubeMadeForKids === "true" } : {}),
+        ...(youtubeAiGenerated !== "" ? { aiGenerated: youtubeAiGenerated === "true" } : {}),
       };
 
       const res = await fetch(endpoint, {
@@ -1466,6 +1472,59 @@ export default function CompletedVideoTab({
                   Comma-separated keywords. Auto-populated from your channel tags.
                 </p>
               </div>
+
+              {selectedPlatforms.includes("youtube") && (
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3.5 bg-paper-card border border-line">
+                  <div>
+                    <label className="block text-[11px] font-semibold text-ink/80 mb-1" htmlFor="youtube-category-id">
+                      YouTube Category ID
+                    </label>
+                    <input
+                      id="youtube-category-id"
+                      type="number"
+                      min="1"
+                      step="1"
+                      value={youtubeCategoryId}
+                      onChange={(e) => setYoutubeCategoryId(e.target.value)}
+                      placeholder="Optional"
+                      className="w-full h-9 px-2 border border-line-dark bg-white text-xs text-ink outline-none focus:border-signal"
+                    />
+                    <p className="mt-1 text-[10px] text-ink-muted">For example, 22 is People & Blogs.</p>
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-semibold text-ink/80 mb-1" htmlFor="youtube-made-for-kids">
+                      Made for kids
+                    </label>
+                    <select
+                      id="youtube-made-for-kids"
+                      value={youtubeMadeForKids}
+                      onChange={(e) => setYoutubeMadeForKids(e.target.value)}
+                      className="w-full h-9 px-2 border border-line-dark bg-white text-xs text-ink outline-none focus:border-signal"
+                    >
+                      <option value="">Not specified</option>
+                      <option value="false">No</option>
+                      <option value="true">Yes</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-semibold text-ink/80 mb-1" htmlFor="youtube-ai-generated">
+                      Contains AI-generated media
+                    </label>
+                    <select
+                      id="youtube-ai-generated"
+                      value={youtubeAiGenerated}
+                      onChange={(e) => setYoutubeAiGenerated(e.target.value)}
+                      className="w-full h-9 px-2 border border-line-dark bg-white text-xs text-ink outline-none focus:border-signal"
+                    >
+                      <option value="">Not specified</option>
+                      <option value="false">No</option>
+                      <option value="true">Yes</option>
+                    </select>
+                  </div>
+                </div>
+              )}
 
               {/* Scheduling & YouTube Privacy Section */}
               <div className="p-3.5 bg-paper-card border border-line space-y-3">

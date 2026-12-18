@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
 import { getDbSql, initDbSchema } from "@/lib/db";
-import { normalizePosthiveYoutubeResult } from "@/lib/posthive-youtube";
+import {
+  normalizePosthiveYoutubeMetadata,
+  normalizePosthiveYoutubeResult,
+} from "@/lib/posthive-youtube";
 
 /**
  * Resolve PostersHive API URL & Token from channel settings or environment.
@@ -209,6 +212,15 @@ export async function POST(request, { params }) {
       );
     }
 
+    let youtubeMetadata = {};
+    if (selectedPlatforms.includes("youtube")) {
+      try {
+        youtubeMetadata = normalizePosthiveYoutubeMetadata(body);
+      } catch (error) {
+        return NextResponse.json({ error: error.message }, { status: 400 });
+      }
+    }
+
     // Validate Thumbnail URL (Required only for longform YouTube videos)
     const isShort = (item.videoType || "").toLowerCase() === "short";
     const thumbnailUrl = item.thumbnailUrl?.trim();
@@ -271,7 +283,20 @@ export async function POST(request, { params }) {
         );
       }
     }
-    const youtubeUploadPrivate = Boolean(body.youtubeUploadPrivate || body.upload_as_private);
+    const youtubeUploadPrivateValue = body.youtubeUploadPrivate ?? body.upload_as_private;
+    let youtubeUploadPrivate = false;
+    if (youtubeUploadPrivateValue !== undefined) {
+      if (typeof youtubeUploadPrivateValue === "boolean") {
+        youtubeUploadPrivate = youtubeUploadPrivateValue;
+      } else if (typeof youtubeUploadPrivateValue === "string" && ["true", "false"].includes(youtubeUploadPrivateValue.trim().toLowerCase())) {
+        youtubeUploadPrivate = youtubeUploadPrivateValue.trim().toLowerCase() === "true";
+      } else {
+        return NextResponse.json(
+          { error: "youtubeUploadPrivate must be a boolean." },
+          { status: 400 }
+        );
+      }
+    }
     const privacyStatus = youtubeUploadPrivate ? "private" : (body.privacyStatus || body.privacy_status || "public");
 
     const { publishUrl, apiKey } = resolvePosthiveConfig(rawApiKey);
@@ -302,6 +327,7 @@ export async function POST(request, { params }) {
         ...(scheduledAt ? { scheduled_at: scheduledAt } : {}),
         ...(isYt
           ? {
+              ...youtubeMetadata,
               privacy_status: privacyStatus,
               upload_as_private: youtubeUploadPrivate,
               youtube_schedule_type: youtubeUploadPrivate && scheduledAt ? "youtube_native" : (scheduledAt ? "youtube_native" : undefined),
@@ -327,16 +353,18 @@ export async function POST(request, { params }) {
         data = { error: text || `HTTP ${res.status} response from PostersHive` };
       }
 
-      return { ok: res.ok, status: res.status, data };
+      return { ok: res.ok, status: res.status, data, payload };
     }
 
     // Execute posts for each selected platform
     const platformResults = {};
+    const platformPayloads = {};
     const errors = [];
 
     for (const platform of selectedPlatforms) {
       try {
         const res = await postSinglePlatform(platform);
+        platformPayloads[platform] = res.payload;
         if (res.ok && !res.data.error && res.data.success !== false) {
           platformResults[platform] = res.data;
         } else {
@@ -393,7 +421,10 @@ export async function POST(request, { params }) {
           END,
           tiktok_publish_id = COALESCE(${ttPostId || null}, tiktok_publish_id),
           tiktok_published_at = ${ttPostId ? sql`NOW()` : sql`tiktok_published_at`},
-          published_platforms = ${JSON.stringify(platformResults)},
+          published_platforms = ${JSON.stringify({
+            ...platformResults,
+            posthivePayloads: platformPayloads,
+          })}::jsonb,
           updated_at = NOW()
         WHERE id = ${item.topicId};
       `;

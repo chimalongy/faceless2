@@ -1,5 +1,33 @@
 const YOUTUBE_VIDEO_ID_PATTERN = /^[A-Za-z0-9_-]{11}$/;
 
+export function normalizePosthiveYoutubeMetadata(body = {}) {
+  const metadata = {};
+  const categoryId = body.categoryId ?? body.category_id;
+
+  if (categoryId !== undefined && categoryId !== null && String(categoryId).trim()) {
+    const normalizedCategoryId = String(categoryId).trim();
+    if (!/^[1-9]\d*$/.test(normalizedCategoryId)) {
+      throw new TypeError("YouTube category ID must be a positive integer.");
+    }
+    metadata.category_id = normalizedCategoryId;
+  }
+
+  const booleanParameters = [
+    ["madeForKids", "made_for_kids"],
+    ["aiGenerated", "ai_generated"],
+  ];
+
+  for (const [camelCase, snakeCase] of booleanParameters) {
+    const value = body[camelCase] ?? body[snakeCase];
+    if (value !== undefined && typeof value !== "boolean") {
+      throw new TypeError(`YouTube ${snakeCase} must be a boolean.`);
+    }
+    if (value !== undefined) metadata[snakeCase] = value;
+  }
+
+  return metadata;
+}
+
 function extractYoutubeVideoId(url) {
   if (!url) return null;
 

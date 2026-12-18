@@ -1,6 +1,38 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { normalizePosthiveYoutubeResult } from "../src/lib/posthive-youtube.js";
+import {
+  normalizePosthiveYoutubeMetadata,
+  normalizePosthiveYoutubeResult,
+} from "../src/lib/posthive-youtube.js";
+
+test("normalizes optional YouTube metadata into the PostersHive API field names", () => {
+  assert.deepEqual(normalizePosthiveYoutubeMetadata({
+    categoryId: "22",
+    madeForKids: false,
+    aiGenerated: true,
+  }), {
+    category_id: "22",
+    made_for_kids: false,
+    ai_generated: true,
+  });
+});
+
+test("accepts snake-case YouTube metadata and omits unspecified values", () => {
+  assert.deepEqual(normalizePosthiveYoutubeMetadata({
+    category_id: 24,
+    made_for_kids: true,
+  }), {
+    category_id: "24",
+    made_for_kids: true,
+  });
+  assert.deepEqual(normalizePosthiveYoutubeMetadata({}), {});
+});
+
+test("rejects malformed YouTube metadata instead of silently dropping it", () => {
+  assert.throws(() => normalizePosthiveYoutubeMetadata({ categoryId: "music" }), /category ID/);
+  assert.throws(() => normalizePosthiveYoutubeMetadata({ categoryId: 0 }), /category ID/);
+  assert.throws(() => normalizePosthiveYoutubeMetadata({ madeForKids: "false" }), /must be a boolean/);
+});
 
 test("normalizes immediate PostHive response without treating Anaella ID as YouTube ID", () => {
   const result = normalizePosthiveYoutubeResult({
