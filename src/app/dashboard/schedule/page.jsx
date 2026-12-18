@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
@@ -49,6 +50,7 @@ function formatEventTime(date) {
 }
 
 export default function SchedulePage() {
+  const [mounted, setMounted] = useState(false);
   const [channels, setChannels] = useState([]);
   const [channelSlug, setChannelSlug] = useState("");
   const [videos, setVideos] = useState([]);
@@ -227,6 +229,10 @@ export default function SchedulePage() {
     payloadTopic?.publishedPlatforms?.posthivePayloads ||
     payloadTopic?.publishedPlatforms?.payloads ||
     null;
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   return (
     <div className="space-y-6 animate-card-rise">
@@ -484,9 +490,10 @@ export default function SchedulePage() {
                 </div>
               )}
 
-              {payloadTopic && (
+              {mounted && payloadTopic && createPortal(
                 <div
-                  className="fixed inset-0 z-[9999] flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-sm"
+                  className="fixed inset-0 z-[99999] flex h-screen w-screen items-center justify-center bg-slate-950/70 p-4 backdrop-blur-sm"
+                  style={{ position: "fixed", inset: 0, width: "100vw", height: "100vh" }}
                   onClick={(event) => {
                     if (event.target === event.currentTarget) setPayloadTopic(null);
                   }}
@@ -567,7 +574,8 @@ export default function SchedulePage() {
                       </Link>
                     </footer>
                   </section>
-                </div>
+                </div>,
+                document.body
               )}
             </div>
           </aside>
