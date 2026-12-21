@@ -943,10 +943,7 @@ export default function ChannelView({ activeTab = "content-pillars" }) {
                       className="p-5 border border-line bg-paper-card hover:border-signal/40 transition-all relative flex flex-col justify-between"
                     >
                       <div>
-                        <div className="flex items-center justify-between gap-2 mb-2">
-                          <span className="text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 border border-line bg-paper font-semibold text-ink-muted">
-                            {pillar.tag || "Pillar"}
-                          </span>
+                        <div className="mb-2 flex items-center justify-end gap-2">
                           <div className="flex items-center gap-1">
                             <button
                               type="button"
