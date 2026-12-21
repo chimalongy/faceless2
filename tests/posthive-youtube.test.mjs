@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  getPosthiveScheduledPostId,
   normalizePosthiveYoutubeMetadata,
   normalizePosthiveYoutubeResult,
 } from "../src/lib/posthive-youtube.js";
@@ -117,6 +118,25 @@ test("does not mistake PostHive QStash job ID for an Anaella or YouTube ID", () 
   assert.equal(result.anaellaPostId, null);
   assert.equal(result.status, "scheduled");
   assert.equal(result.videoId, null);
+});
+
+test("extracts the PostHive scheduled post ID from the saved publish response", () => {
+  assert.equal(getPosthiveScheduledPostId({
+    youtube: {
+      scheduled: true,
+      results: {
+        youtube: {
+          postId: "8c2f9481-a111-4a2d-bb7a-74f7d8ba1b11",
+        },
+      },
+    },
+  }), "8c2f9481-a111-4a2d-bb7a-74f7d8ba1b11");
+
+  assert.equal(getPosthiveScheduledPostId({
+    youtube: {
+      anaellaPostId: "not-a-posthive-schedule-id",
+    },
+  }), null);
 });
 
 test("extracts a real YouTube video ID from the returned watch URL", () => {

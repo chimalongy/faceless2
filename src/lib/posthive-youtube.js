@@ -160,3 +160,13 @@ export function normalizePosthiveYoutubeResult(platformResponse, { scheduled = f
     url: youtubeUrl || (youtubeVideoId ? `https://www.youtube.com/watch?v=${youtubeVideoId}` : null),
   };
 }
+
+export function getPosthiveScheduledPostId(publishedPlatforms) {
+  const youtubeResult = publishedPlatforms?.youtube;
+  return (
+    youtubeResult?.results?.youtube?.postId ||
+    youtubeResult?.results?.postId ||
+    youtubeResult?.postId ||
+    null
+  );
+}

@@ -49,6 +49,31 @@ function formatEventTime(date) {
   });
 }
 
+function getStatusLabel(status) {
+  if (!status) return "Ready to schedule";
+  if (status === "scheduled") return "Scheduled";
+  if (status === "processing") return "Processing";
+  if (["published", "posted", "live"].includes(status)) return "Posted";
+  if (status === "partial") return "Partial";
+  if (status === "cancelled") return "Cancelled";
+  if (status === "failed") return "Failed";
+  return "Status unavailable";
+}
+
+function getStatusClasses(status) {
+  if (!status) return "border-line bg-paper-deep text-ink-muted";
+  if (["published", "posted", "live"].includes(status)) {
+    return "border-emerald-200 bg-emerald-50 text-emerald-700";
+  }
+  if (["failed", "partial", "cancelled"].includes(status)) {
+    return "border-rose-200 bg-rose-50 text-rose-700";
+  }
+  if (status === "processing") {
+    return "border-amber-200 bg-amber-50 text-amber-700";
+  }
+  return "border-red-200 bg-red-50 text-red-700";
+}
+
 export default function SchedulePage() {
   const [mounted, setMounted] = useState(false);
   const [channels, setChannels] = useState([]);
@@ -56,6 +81,7 @@ export default function SchedulePage() {
   const [videos, setVideos] = useState([]);
   const [scheduled, setScheduled] = useState([]);
   const [posted, setPosted] = useState([]);
+  const [failed, setFailed] = useState([]);
   const [payloadTopic, setPayloadTopic] = useState(null);
   const [month, setMonth] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1));
   const [selectedDate, setSelectedDate] = useState(() => dateKey(new Date()));
@@ -66,6 +92,7 @@ export default function SchedulePage() {
   const [draggedTopicId, setDraggedTopicId] = useState(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [statusWarning, setStatusWarning] = useState("");
 
   const calendarDays = useMemo(() => getCalendarDays(month), [month]);
   const scheduledByDay = useMemo(() => {
@@ -85,6 +112,16 @@ export default function SchedulePage() {
     }
     return events;
   }, [posted]);
+  const failedByDay = useMemo(() => {
+    const events = new Map();
+    for (const topic of failed) {
+      const eventDate = topic.youtubeScheduledAt || topic.youtubePublishedAt;
+      if (!eventDate) continue;
+      const key = dateKey(new Date(eventDate));
+      events.set(key, [...(events.get(key) || []), topic]);
+    }
+    return events;
+  }, [failed]);
 
   useEffect(() => {
     let active = true;
@@ -116,17 +153,24 @@ export default function SchedulePage() {
       setVideos([]);
       setScheduled([]);
       setPosted([]);
+      setFailed([]);
+      setStatusWarning("");
       return;
     }
     setLoadingSchedule(true);
     setError("");
+    setStatusWarning("");
     try {
-      const response = await fetch(`/api/channels/${encodeURIComponent(slug)}/schedule`);
+      const response = await fetch(`/api/channels/${encodeURIComponent(slug)}/schedule`, {
+        cache: "no-store",
+      });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Could not load scheduled videos.");
       setVideos(Array.isArray(data.videos) ? data.videos : []);
       setScheduled(Array.isArray(data.scheduled) ? data.scheduled : []);
       setPosted(Array.isArray(data.posted) ? data.posted : []);
+      setFailed(Array.isArray(data.failed) ? data.failed : []);
+      setStatusWarning(data.statusRefreshWarning || "");
     } catch (loadError) {
       setError(loadError.message || "Could not load scheduled videos.");
     } finally {
@@ -229,6 +273,7 @@ export default function SchedulePage() {
     payloadTopic?.publishedPlatforms?.posthivePayloads ||
     payloadTopic?.publishedPlatforms?.payloads ||
     null;
+  const payloadTopicStatusLabel = payloadTopic ? getStatusLabel(payloadTopic.youtubeStatus) : "";
 
   useEffect(() => {
     setMounted(true);
@@ -278,6 +323,7 @@ export default function SchedulePage() {
 
       {error && <div role="alert" className="border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</div>}
       {notice && <div role="status" className="border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{notice}</div>}
+      {statusWarning && <div role="status" className="border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">{statusWarning}</div>}
 
       {!loadingChannels && channels.length === 0 ? (
         <section className="border border-line bg-paper-card p-10 text-center">
@@ -292,7 +338,10 @@ export default function SchedulePage() {
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3 sm:px-5">
               <div>
                 <h2 className="font-display text-lg font-semibold text-ink">{formatMonth(month)}</h2>
-                <p className="text-xs text-ink-muted">{selectedChannel?.name || "Selected channel"} · {scheduled.length} scheduled</p>
+                <p className="text-xs text-ink-muted">
+                  {selectedChannel?.name || "Selected channel"} · {scheduled.filter((topic) => topic.youtubeStatus === "scheduled").length} scheduled
+                  {scheduled.some((topic) => topic.youtubeStatus === "processing") && ` · ${scheduled.filter((topic) => topic.youtubeStatus === "processing").length} processing`}
+                </p>
               </div>
               <div className="flex items-center gap-2">
                 <button
@@ -331,6 +380,7 @@ export default function SchedulePage() {
                 const isSelected = key === selectedDate;
                 const dayEvents = scheduledByDay.get(key) || [];
                 const postedEvents = postedByDay.get(key) || [];
+                const failedEvents = failedByDay.get(key) || [];
                 return (
                   <div
                     key={key}
@@ -349,7 +399,11 @@ export default function SchedulePage() {
                       <span className={`flex h-6 w-6 items-center justify-center rounded-full text-xs ${
                         key === todayKey ? "bg-signal font-semibold text-white" : inCurrentMonth ? "text-ink" : "text-ink-muted"
                       }`}>{day.getDate()}</span>
-                      {dayEvents.length > 0 && <span className="font-mono text-[9px] text-ink-muted">{dayEvents.length}</span>}
+                      {dayEvents.length + postedEvents.length + failedEvents.length > 0 && (
+                        <span className="font-mono text-[9px] text-ink-muted">
+                          {dayEvents.length + postedEvents.length + failedEvents.length}
+                        </span>
+                      )}
                     </div>
                     <div className="space-y-1">
                       {dayEvents.map((topic) => (
@@ -360,10 +414,14 @@ export default function SchedulePage() {
                             event.stopPropagation();
                             setPayloadTopic(topic);
                           }}
-                          className="block truncate border-l-2 border-red-500 bg-red-50 px-1.5 py-1 text-left text-[10px] leading-tight text-red-900 hover:bg-red-100 sm:text-xs"
-                          title={`${formatEventTime(topic.youtubeScheduledAt)} · ${topic.title}`}
+                          className={`block truncate border-l-2 px-1.5 py-1 text-left text-[10px] leading-tight sm:text-xs ${
+                            topic.youtubeStatus === "processing"
+                              ? "border-amber-500 bg-amber-50 text-amber-900 hover:bg-amber-100"
+                              : "border-red-500 bg-red-50 text-red-900 hover:bg-red-100"
+                          }`}
+                          title={`${getStatusLabel(topic.youtubeStatus)} · ${formatEventTime(topic.youtubeScheduledAt)} · ${topic.title}`}
                         >
-                          <span className="mr-1 font-mono">{formatEventTime(topic.youtubeScheduledAt)}</span>
+                          <span className="mr-1 font-mono">{topic.youtubeStatus === "processing" ? "PROCESSING" : formatEventTime(topic.youtubeScheduledAt)}</span>
                           {topic.title}
                         </button>
                       ))}
@@ -382,6 +440,21 @@ export default function SchedulePage() {
                           {topic.title}
                         </button>
                       ))}
+                      {failedEvents.map((topic) => (
+                        <button
+                          key={`failed-${topic.topicId}`}
+                          type="button"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            setPayloadTopic(topic);
+                          }}
+                          className="block w-full truncate border-l-2 border-rose-500 bg-rose-50 px-1.5 py-1 text-left text-[10px] leading-tight text-rose-900 hover:bg-rose-100 sm:text-xs"
+                          title={`${getStatusLabel(topic.youtubeStatus)} · ${topic.title}`}
+                        >
+                          <span className="mr-1 font-mono">{topic.youtubeStatus.toUpperCase()}</span>
+                          {topic.title}
+                        </button>
+                      ))}
                     </div>
                   </div>
                 );
@@ -389,9 +462,11 @@ export default function SchedulePage() {
             </div>
             <div className="flex items-center gap-2 px-4 py-3 text-[11px] text-ink-muted">
               <span className="h-2.5 w-2.5 bg-red-500" />
-              YouTube scheduled
+              YouTube scheduled / processing
               <span className="ml-3 h-2.5 w-2.5 bg-emerald-500" />
               Posted
+              <span className="ml-3 h-2.5 w-2.5 bg-rose-500" />
+              Failed / partial / cancelled
               {loadingSchedule && <Loader2 size={13} className="ml-auto animate-spin text-signal" />}
             </div>
           </section>
@@ -489,6 +564,48 @@ export default function SchedulePage() {
                   ))}
                 </div>
               )}
+              {failed.length > 0 && (
+                <div className="border-t border-line pt-3">
+                  <p className="mb-2 px-1 text-[10px] font-mono font-semibold uppercase tracking-wider text-rose-700">Failed / partial / cancelled posts</p>
+                  {failed.map((topic) => (
+                    <article
+                      key={`failed-list-${topic.topicId}`}
+                      className="mb-3 border border-rose-200 bg-rose-50/40 p-3"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => setPayloadTopic(topic)}
+                        className="w-full text-left"
+                      >
+                        <span className="mb-1 inline-flex border border-rose-300 bg-rose-100 px-1.5 py-0.5 text-[9px] font-mono font-semibold uppercase text-rose-800">
+                          {getStatusLabel(topic.youtubeStatus)}
+                        </span>
+                        <span className="line-clamp-2 block text-sm font-semibold text-ink hover:text-signal">{topic.title}</span>
+                      </button>
+                      <div className="mt-3 grid grid-cols-2 gap-2">
+                        <button
+                          type="button"
+                          disabled={Boolean(schedulingTopicId)}
+                          onClick={() => repostVideo(topic)}
+                          className="flex items-center justify-center gap-1 border border-emerald-300 bg-white px-2 py-2 text-[10px] font-semibold text-emerald-700 hover:bg-emerald-600 hover:text-white disabled:cursor-wait disabled:opacity-60"
+                        >
+                          <RefreshCw size={12} />
+                          Repost now
+                        </button>
+                        <button
+                          type="button"
+                          disabled={Boolean(schedulingTopicId)}
+                          onClick={() => scheduleVideo(topic, selectedDate)}
+                          className="flex items-center justify-center gap-1 border border-red-300 bg-white px-2 py-2 text-[10px] font-semibold text-red-700 hover:bg-red-600 hover:text-white disabled:cursor-wait disabled:opacity-60"
+                        >
+                          <CalendarDays size={12} />
+                          Reschedule
+                        </button>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              )}
 
               {mounted && payloadTopic && createPortal(
                 <div
@@ -507,12 +624,8 @@ export default function SchedulePage() {
                     <header className="flex items-start justify-between border-b border-line px-5 py-4">
                       <div className="min-w-0 pr-4">
                         <div className="mb-1 flex items-center gap-2">
-                          <span className={`border px-1.5 py-0.5 text-[9px] font-mono font-semibold uppercase ${
-                            payloadTopic.youtubeStatus === "scheduled"
-                              ? "border-red-200 bg-red-50 text-red-700"
-                              : "border-emerald-200 bg-emerald-50 text-emerald-700"
-                          }`}>
-                            {payloadTopic.youtubeStatus === "scheduled" ? "Scheduled" : "Posted"}
+                          <span className={`border px-1.5 py-0.5 text-[9px] font-mono font-semibold uppercase ${getStatusClasses(payloadTopic.youtubeStatus)}`}>
+                            {payloadTopicStatusLabel}
                           </span>
                         </div>
                         <h2 className="truncate text-lg font-semibold text-ink">{payloadTopic.title}</h2>

@@ -4,38 +4,7 @@ import {
   normalizePosthiveYoutubeMetadata,
   normalizePosthiveYoutubeResult,
 } from "@/lib/posthive-youtube";
-
-/**
- * Resolve PostersHive API URL & Token from channel settings or environment.
- */
-function resolvePosthiveConfig(rawApiKey) {
-  const envPosthiveUrl = (
-    process.env.POSTHIVE_API_URL ||
-    process.env.POSTERSHIVE_API_URL ||
-    process.env.NEXT_PUBLIC_POSTHIVE_URL ||
-    ""
-  ).trim();
-
-  let posthiveBaseUrl = envPosthiveUrl;
-  let apiKey = (rawApiKey || "").trim();
-
-  if (apiKey.includes("|")) {
-    const parts = apiKey.split("|");
-    if (parts[0].startsWith("http")) {
-      posthiveBaseUrl = parts[0].trim();
-      apiKey = parts[1].trim();
-    }
-  } else if (apiKey.startsWith("http://") || apiKey.startsWith("https://")) {
-    posthiveBaseUrl = apiKey;
-  }
-
-  let publishUrl = posthiveBaseUrl;
-  if (publishUrl && !publishUrl.endsWith("/api/publish")) {
-    publishUrl = publishUrl.replace(/\/+$/, "") + "/api/publish";
-  }
-
-  return { posthiveBaseUrl, publishUrl, apiKey };
-}
+import { resolvePosthiveConfig } from "@/lib/posthive-config";
 
 /**
  * GET - Query available/connected platforms from PostersHive for this channel
