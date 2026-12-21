@@ -986,9 +986,6 @@ export default function ChannelView({ activeTab = "content-pillars" }) {
                           <h3 className="text-base font-semibold text-ink group-hover:text-signal transition-colors">
                             {pillar.name}
                           </h3>
-                          <p className="text-xs text-ink-muted mt-2 line-clamp-2 leading-relaxed">
-                            {pillar.description || "Content pillar guidelines and angle directives."}
-                          </p>
                         </Link>
                       </div>
 
@@ -1121,6 +1118,27 @@ export default function ChannelView({ activeTab = "content-pillars" }) {
                         key={topic.slug}
                         className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-ink/[0.015] transition-colors"
                       >
+                        {(activeTab === "completed" || activeTab === "posted") && (
+                          <Link
+                            href={`/dashboard/channels/${channelSlug}/topic/${topic.slug}`}
+                            className="block h-20 w-36 shrink-0 overflow-hidden border border-line bg-paper-deep"
+                            aria-label={`Open ${topic.title} in studio`}
+                          >
+                            {hasThumb ? (
+                              <img
+                                src={topic.thumbnailUrl}
+                                alt={`${topic.title} thumbnail`}
+                                loading="lazy"
+                                className="h-full w-full object-cover"
+                              />
+                            ) : (
+                              <span className="flex h-full w-full items-center justify-center text-ink-muted">
+                                <ImageIcon size={20} />
+                              </span>
+                            )}
+                          </Link>
+                        )}
+
                         <div className="space-y-2 flex-1 min-w-0">
                           <div className="flex items-center gap-2 flex-wrap">
                             {topic.pillarName && (
