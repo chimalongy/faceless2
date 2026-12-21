@@ -30,6 +30,26 @@ function initials(name) {
     .toUpperCase();
 }
 
+function ChannelAvatar({ channel }) {
+  const [imageFailed, setImageFailed] = useState(false);
+  const avatarUrl = channel.avatarUrl || channel.avatar_url;
+
+  return (
+    <span className="flex h-10 w-10 items-center justify-center overflow-hidden bg-signal/10 font-mono text-xs font-bold text-signal group-hover:bg-signal group-hover:text-white">
+      {avatarUrl && !imageFailed ? (
+        <img
+          src={avatarUrl}
+          alt={`${channel.name} channel image`}
+          onError={() => setImageFailed(true)}
+          className="h-full w-full object-cover"
+        />
+      ) : (
+        initials(channel.name)
+      )}
+    </span>
+  );
+}
+
 function getStatusBadge(status = "Active") {
   switch (status.toLowerCase()) {
     case "active":
@@ -282,9 +302,9 @@ export default function OverviewPage() {
               <div className="flex items-start justify-between mb-4">
                 <Link
                   href={`/dashboard/channels/${channel.slug}`}
-                  className="w-10 h-10 bg-signal/10 text-signal font-bold text-xs font-mono flex items-center justify-center group-hover:bg-signal group-hover:text-white transition-colors cursor-pointer"
+                  className="flex h-10 w-10 cursor-pointer items-center justify-center transition-colors"
                 >
-                  {initials(channel.name)}
+                  <ChannelAvatar channel={channel} />
                 </Link>
                 <div className="flex items-center gap-1.5">
                   <button
@@ -343,14 +363,7 @@ export default function OverviewPage() {
                     </span>
                   )}
                 </div>
-                <p className="text-xs text-signal font-medium mt-0.5">
-                  {channel.niche} {channel.subNiche ? `• ${channel.subNiche}` : ""}
-                </p>
-                <p className="text-xs text-ink-muted mt-2 mb-4 line-clamp-2 leading-relaxed">
-                  {channel.tagline || channel.description || "Automated production engine desk."}
-                </p>
-
-                <div className="flex items-center justify-between pt-3 border-t border-line/60 text-xs">
+                <div className="mt-4 flex items-center justify-between border-t border-line/60 pt-3 text-xs">
                   <span className="inline-flex items-center gap-1.5 text-ink-muted">
                     <Video size={13} /> {channel.videos || 0} videos
                   </span>
