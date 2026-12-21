@@ -1,8 +1,24 @@
 const YOUTUBE_VIDEO_ID_PATTERN = /^[A-Za-z0-9_-]{11}$/;
 
-export function normalizePosthiveYoutubeMetadata(body = {}) {
+function firstDefined(...values) {
+  return values.find((value) => value !== undefined && value !== null);
+}
+
+function normalizeYoutubeLanguage(value, fieldName) {
+  if (value === undefined || value === null || value === "") return undefined;
+  if (typeof value !== "string") {
+    throw new TypeError(`YouTube ${fieldName} must be a BCP-47 language code.`);
+  }
+  try {
+    return Intl.getCanonicalLocales(value.trim())[0];
+  } catch {
+    throw new TypeError(`YouTube ${fieldName} must be a valid BCP-47 language code.`);
+  }
+}
+
+export function normalizePosthiveYoutubeMetadata(body = {}, defaults = {}) {
   const metadata = {};
-  const categoryId = body.categoryId ?? body.category_id;
+  const categoryId = firstDefined(body.categoryId, body.category_id, defaults.categoryId, defaults.category_id);
 
   if (categoryId !== undefined && categoryId !== null && String(categoryId).trim()) {
     const normalizedCategoryId = String(categoryId).trim();
@@ -13,16 +29,67 @@ export function normalizePosthiveYoutubeMetadata(body = {}) {
   }
 
   const booleanParameters = [
-    ["madeForKids", "made_for_kids"],
-    ["aiGenerated", "ai_generated"],
+    ["madeForKids", "made_for_kids", defaults.madeForKids ?? defaults.made_for_kids],
+    ["aiGenerated", "ai_generated", defaults.aiGenerated ?? defaults.ai_generated],
   ];
 
-  for (const [camelCase, snakeCase] of booleanParameters) {
-    const value = body[camelCase] ?? body[snakeCase];
+  for (const [camelCase, snakeCase, defaultValue] of booleanParameters) {
+    const value = firstDefined(body[camelCase], body[snakeCase], defaultValue);
     if (value !== undefined && typeof value !== "boolean") {
       throw new TypeError(`YouTube ${snakeCase} must be a boolean.`);
     }
     if (value !== undefined) metadata[snakeCase] = value;
+  }
+
+  const videoLanguage = normalizeYoutubeLanguage(
+    firstDefined(body.youtube_video_language, body.youtubeVideoLanguage, body.video_language, defaults.videoLanguage),
+    "video language"
+  );
+  const audioLanguage = normalizeYoutubeLanguage(
+    firstDefined(body.youtube_audio_language, body.youtubeAudioLanguage, body.audio_language, defaults.audioLanguage),
+    "audio language"
+  );
+  if (videoLanguage) metadata.youtube_video_language = videoLanguage;
+  if (audioLanguage) metadata.youtube_audio_language = audioLanguage;
+
+  const notifySubscribers = firstDefined(
+    body.youtube_notify_subscribers,
+    body.youtubeNotifySubscribers,
+    body.notify_subscribers,
+    body.notifySubscribers,
+    defaults.notifySubscribers
+  );
+  if (notifySubscribers !== undefined && typeof notifySubscribers !== "boolean") {
+    throw new TypeError("YouTube notify_subscribers must be a boolean.");
+  }
+  if (notifySubscribers !== undefined) metadata.youtube_notify_subscribers = notifySubscribers;
+
+  const recordingDate = firstDefined(
+    body.youtube_recording_date,
+    body.youtubeRecordingDate,
+    body.recording_date,
+    body.recordingDate
+  );
+  if (recordingDate !== undefined && recordingDate !== "") {
+    if (typeof recordingDate !== "string" || Number.isNaN(new Date(recordingDate).getTime())) {
+      throw new TypeError("YouTube recording date must be a valid ISO-8601 date or datetime.");
+    }
+    metadata.youtube_recording_date = recordingDate;
+  }
+
+  const recordingLocation = firstDefined(
+    body.youtube_recording_location,
+    body.youtubeRecordingLocation,
+    body.recording_location,
+    body.recordingLocation,
+    defaults.recordingLocation
+  );
+  if (typeof recordingLocation === "string" && recordingLocation.trim()) {
+    metadata.youtube_recording_location = recordingLocation.trim();
+  } else if (recordingLocation && typeof recordingLocation === "object" && !Array.isArray(recordingLocation)) {
+    metadata.youtube_recording_location = recordingLocation;
+  } else if (recordingLocation !== undefined && recordingLocation !== null && recordingLocation !== "") {
+    throw new TypeError("YouTube recording location must be a description string or location object.");
   }
 
   return metadata;

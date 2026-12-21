@@ -2723,6 +2723,7 @@ export default function TopicStudioPage() {
               channelSlug={channelSlug}
               channelName={channelTitle}
               postershiveApi={postershiveApi}
+              youtubeUploadDefaults={topicData?.channelUploadDefaults || {}}
               scriptContent={scriptContent}
               storyDescription={storyDescription}
               setStoryDescription={setStoryDescription}

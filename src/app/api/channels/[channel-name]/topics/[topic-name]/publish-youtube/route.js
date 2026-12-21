@@ -151,7 +151,8 @@ export async function POST(request, { params }) {
         c.name AS "channelName",
         c.slug AS "channelSlug",
         c.postershive_api AS "postershiveApi",
-        c.channel_tags AS "channelTags"
+        c.channel_tags AS "channelTags",
+        c.upload_defaults AS "uploadDefaults"
       FROM topics t
       JOIN channels c ON c.id = t.channel_id
       WHERE c.slug = ${channelSlug} AND t.slug = ${topicSlug}
@@ -215,7 +216,7 @@ export async function POST(request, { params }) {
     let youtubeMetadata = {};
     if (selectedPlatforms.includes("youtube")) {
       try {
-        youtubeMetadata = normalizePosthiveYoutubeMetadata(body);
+        youtubeMetadata = normalizePosthiveYoutubeMetadata(body, item.uploadDefaults || {});
       } catch (error) {
         return NextResponse.json({ error: error.message }, { status: 400 });
       }
@@ -297,7 +298,9 @@ export async function POST(request, { params }) {
         );
       }
     }
-    const privacyStatus = youtubeUploadPrivate ? "private" : (body.privacyStatus || body.privacy_status || "public");
+    const privacyStatus = youtubeUploadPrivate
+      ? "private"
+      : (body.privacyStatus || body.privacy_status || item.uploadDefaults?.privacyStatus || "public");
 
     const { publishUrl, apiKey } = resolvePosthiveConfig(rawApiKey);
     if (!publishUrl) {

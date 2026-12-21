@@ -32,6 +32,7 @@ export async function GET(request, { params }) {
         c.thumbnail_use_main_character AS "channelThumbnailUseMainCharacter",
         c.thumbnail_custom_rules AS "channelThumbnailCustomRules",
         c.postershive_api AS "postershiveApi",
+        c.upload_defaults AS "channelUploadDefaults",
         c.script_structure AS "channelScriptStructure",
         c.channel_tags AS "channelTags",
         c.subtitles_enabled AS "channelSubtitlesEnabled",

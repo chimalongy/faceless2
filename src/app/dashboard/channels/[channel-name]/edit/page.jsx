@@ -49,6 +49,44 @@ import { KOKORO_VOICES, QWEN_VOICES } from "@/lib/audio-generator";
 import { SUBTITLE_STYLES } from "@/lib/subtitle-generator";
 
 const STORAGE_KEY = "faceless_channels";
+const YOUTUBE_CATEGORIES = [
+  ["22", "People & Blogs"],
+  ["27", "Education"],
+  ["28", "Science & Technology"],
+  ["24", "Entertainment"],
+  ["26", "Howto & Style"],
+  ["20", "Gaming"],
+  ["10", "Music"],
+  ["25", "News & Politics"],
+];
+
+function normalizeUploadDefaults(value) {
+  const defaults = value && typeof value === "object" && !Array.isArray(value) ? value : {};
+  const rawLocation = defaults.recordingLocation;
+  const location = rawLocation && typeof rawLocation === "object" ? rawLocation : {};
+  const coordinates = location.location && typeof location.location === "object"
+    ? location.location
+    : location;
+  return {
+    categoryId: defaults.categoryId ? String(defaults.categoryId) : "",
+    privacyStatus: ["public", "unlisted", "private"].includes(defaults.privacyStatus)
+      ? defaults.privacyStatus
+      : "public",
+    madeForKids: typeof defaults.madeForKids === "boolean" ? defaults.madeForKids : null,
+    aiGenerated: typeof defaults.aiGenerated === "boolean" ? defaults.aiGenerated : null,
+    videoLanguage: typeof defaults.videoLanguage === "string" ? defaults.videoLanguage : "",
+    audioLanguage: typeof defaults.audioLanguage === "string" ? defaults.audioLanguage : "",
+    notifySubscribers: typeof defaults.notifySubscribers === "boolean" ? defaults.notifySubscribers : true,
+    recordingLocation: {
+      locationDescription: typeof rawLocation === "string"
+        ? rawLocation
+        : (location.locationDescription || location.description || ""),
+      latitude: coordinates.latitude === undefined || coordinates.latitude === null ? "" : String(coordinates.latitude),
+      longitude: coordinates.longitude === undefined || coordinates.longitude === null ? "" : String(coordinates.longitude),
+      altitude: coordinates.altitude === undefined || coordinates.altitude === null ? "" : String(coordinates.altitude),
+    },
+  };
+}
 
 export default function EditChannelPage() {
   const params = useParams();
@@ -66,6 +104,7 @@ export default function EditChannelPage() {
   const [pasteError, setPasteError] = useState("");
   const [pasteSuccessNotice, setPasteSuccessNotice] = useState("");
   const [mounted, setMounted] = useState(false);
+  const [activeSettingsTab, setActiveSettingsTab] = useState("profile");
 
   useEffect(() => {
     setMounted(true);
@@ -96,6 +135,7 @@ export default function EditChannelPage() {
   const [subtitleStyle, setSubtitleStyle] = useState("yellow_highlight");
   const [useImagePool, setUseImagePool] = useState(false);
   const [status, setStatus] = useState("Active");
+  const [uploadDefaults, setUploadDefaults] = useState(() => normalizeUploadDefaults());
 
   // Artwork & Branding Images
   const [bannerUrl, setBannerUrl] = useState("");
@@ -144,6 +184,7 @@ export default function EditChannelPage() {
             setDefaultVoice(c.defaultVoice || "af_heart");
             setTtsModel(c.ttsModel || c.tts_model || "kokoro");
             setPostershiveApi(c.postershiveApi || "");
+            setUploadDefaults(normalizeUploadDefaults(c.uploadDefaults ?? c.upload_defaults));
             setChannelTags(c.channelTags || c.channel_tags || "");
             setSubtitlesShorts(
               c.subtitlesShorts !== undefined && c.subtitlesShorts !== null
@@ -192,6 +233,7 @@ export default function EditChannelPage() {
             setDefaultVoice(found.defaultVoice || "af_heart");
             setTtsModel(found.ttsModel || found.tts_model || "kokoro");
             setPostershiveApi(found.postershiveApi || "");
+            setUploadDefaults(normalizeUploadDefaults(found.uploadDefaults ?? found.upload_defaults));
             setChannelTags(found.channelTags || found.channel_tags || "");
             setSubtitlesShorts(
               found.subtitlesShorts !== undefined && found.subtitlesShorts !== null
@@ -424,6 +466,7 @@ export default function EditChannelPage() {
       ttsModel,
       tts_model: ttsModel,
       postershiveApi: postershiveApi.trim(),
+      uploadDefaults,
       channelTags: channelTags.trim(),
       channel_tags: channelTags.trim(),
       subtitlesShorts,
@@ -438,13 +481,23 @@ export default function EditChannelPage() {
     };
 
     try {
-      await fetch(`/api/channels/${channelSlug}`, {
+      const response = await fetch(`/api/channels/${channelSlug}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(updatedChannel),
       });
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        throw new Error(data.error || "Failed to save channel settings.");
+      }
 
-      // Update local storage backup
+    } catch (error) {
+      toast.error(error.message || "Failed to save channel settings.");
+      setSaving(false);
+      return;
+    }
+
+    try {
       const stored = localStorage.getItem(STORAGE_KEY);
       if (stored) {
         const parsed = JSON.parse(stored);
@@ -453,8 +506,8 @@ export default function EditChannelPage() {
         );
         localStorage.setItem(STORAGE_KEY, JSON.stringify(updatedList));
       }
-    } catch {
-      // Ignore
+    } catch (error) {
+      console.warn("Could not update the local channel backup:", error);
     }
 
     setSaving(false);
@@ -705,6 +758,35 @@ export default function EditChannelPage() {
         </div>
       </div>
 
+      <div role="tablist" aria-label="Channel settings" className="flex border-b border-line">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeSettingsTab === "profile"}
+          onClick={() => setActiveSettingsTab("profile")}
+          className={`border-b-2 px-4 py-3 text-xs font-semibold transition-colors ${
+            activeSettingsTab === "profile"
+              ? "border-signal text-signal"
+              : "border-transparent text-ink-muted hover:text-ink"
+          }`}
+        >
+          Channel Profile
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeSettingsTab === "upload-defaults"}
+          onClick={() => setActiveSettingsTab("upload-defaults")}
+          className={`border-b-2 px-4 py-3 text-xs font-semibold transition-colors ${
+            activeSettingsTab === "upload-defaults"
+              ? "border-signal text-signal"
+              : "border-transparent text-ink-muted hover:text-ink"
+          }`}
+        >
+          Upload Defaults
+        </button>
+      </div>
+
       {pasteSuccessNotice && (
         <div className="p-3.5 bg-emerald-50 border border-emerald-300 text-emerald-800 text-xs flex items-center justify-between animate-fade-in rounded-sm">
           <span className="inline-flex items-center gap-1.5 font-medium">
@@ -725,6 +807,7 @@ export default function EditChannelPage() {
         </div>
       )}
 
+      {activeSettingsTab === "profile" ? (
       <form onSubmit={handleSave} className="space-y-6">
         {/* SECTION: CHANNEL DEFAULT NARRATOR VOICE & TTS MODEL */}
         <section className="p-6 border border-line bg-paper-card space-y-5">
@@ -1804,6 +1887,221 @@ export default function EditChannelPage() {
           </div>
         </div>
       </form>
+      ) : (
+        <form onSubmit={handleSave} className="space-y-6">
+          <section className="space-y-5 border border-line bg-paper-card p-6">
+            <div className="flex items-center gap-2.5 border-b border-line pb-3 text-sm font-semibold text-ink">
+              <span className="bg-red-50 p-1.5 text-red-600">
+                <Youtube size={16} />
+              </span>
+              <span>YouTube Upload Defaults</span>
+            </div>
+            <p className="text-xs leading-relaxed text-ink-muted">
+              These channel defaults are used for YouTube uploads unless you choose a different value in the video publishing dialog.
+            </p>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label htmlFor="youtube-default-category" className="mb-1 block text-xs font-semibold text-ink">
+                  Category
+                </label>
+                <select
+                  id="youtube-default-category"
+                  value={uploadDefaults.categoryId}
+                  onChange={(event) => setUploadDefaults((current) => ({ ...current, categoryId: event.target.value }))}
+                  className="h-10 w-full border border-line-dark bg-white px-3 text-sm text-ink outline-none focus:border-signal"
+                >
+                  <option value="">Use PostersHive / YouTube default</option>
+                  {YOUTUBE_CATEGORIES.map(([id, label]) => (
+                    <option key={id} value={id}>{label} ({id})</option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label htmlFor="youtube-default-privacy" className="mb-1 block text-xs font-semibold text-ink">
+                  Privacy
+                </label>
+                <select
+                  id="youtube-default-privacy"
+                  value={uploadDefaults.privacyStatus}
+                  onChange={(event) => setUploadDefaults((current) => ({ ...current, privacyStatus: event.target.value }))}
+                  className="h-10 w-full border border-line-dark bg-white px-3 text-sm text-ink outline-none focus:border-signal"
+                >
+                  <option value="public">Public</option>
+                  <option value="unlisted">Unlisted</option>
+                  <option value="private">Private</option>
+                </select>
+              </div>
+
+              <div>
+                <label htmlFor="youtube-default-kids" className="mb-1 block text-xs font-semibold text-ink">
+                  Made for kids
+                </label>
+                <select
+                  id="youtube-default-kids"
+                  value={uploadDefaults.madeForKids === null ? "" : String(uploadDefaults.madeForKids)}
+                  onChange={(event) => setUploadDefaults((current) => ({
+                    ...current,
+                    madeForKids: event.target.value === "" ? null : event.target.value === "true",
+                  }))}
+                  className="h-10 w-full border border-line-dark bg-white px-3 text-sm text-ink outline-none focus:border-signal"
+                >
+                  <option value="">Not specified</option>
+                  <option value="false">No</option>
+                  <option value="true">Yes</option>
+                </select>
+              </div>
+
+              <div>
+                <label htmlFor="youtube-default-ai" className="mb-1 block text-xs font-semibold text-ink">
+                  AI-generated / altered content
+                </label>
+                <select
+                  id="youtube-default-ai"
+                  value={uploadDefaults.aiGenerated === null ? "" : String(uploadDefaults.aiGenerated)}
+                  onChange={(event) => setUploadDefaults((current) => ({
+                    ...current,
+                    aiGenerated: event.target.value === "" ? null : event.target.value === "true",
+                  }))}
+                  className="h-10 w-full border border-line-dark bg-white px-3 text-sm text-ink outline-none focus:border-signal"
+                >
+                  <option value="">Not specified</option>
+                  <option value="false">No</option>
+                  <option value="true">Yes</option>
+                </select>
+              </div>
+
+              <div>
+                <label htmlFor="youtube-default-video-language" className="mb-1 block text-xs font-semibold text-ink">
+                  Video language
+                </label>
+                <input
+                  id="youtube-default-video-language"
+                  type="text"
+                  value={uploadDefaults.videoLanguage}
+                  onChange={(event) => setUploadDefaults((current) => ({ ...current, videoLanguage: event.target.value }))}
+                  placeholder="en"
+                  className="h-10 w-full border border-line-dark bg-white px-3 text-sm text-ink outline-none focus:border-signal"
+                />
+                <p className="mt-1 text-[10px] text-ink-muted">BCP-47 code, for example en.</p>
+              </div>
+
+              <div>
+                <label htmlFor="youtube-default-audio-language" className="mb-1 block text-xs font-semibold text-ink">
+                  Audio language
+                </label>
+                <input
+                  id="youtube-default-audio-language"
+                  type="text"
+                  value={uploadDefaults.audioLanguage}
+                  onChange={(event) => setUploadDefaults((current) => ({ ...current, audioLanguage: event.target.value }))}
+                  placeholder="en-US"
+                  className="h-10 w-full border border-line-dark bg-white px-3 text-sm text-ink outline-none focus:border-signal"
+                />
+                <p className="mt-1 text-[10px] text-ink-muted">BCP-47 code, for example en-US.</p>
+              </div>
+
+              <div className="sm:col-span-2">
+                <label htmlFor="youtube-default-recording-location" className="mb-1 block text-xs font-semibold text-ink">
+                  Recording location
+                </label>
+                <input
+                  id="youtube-default-recording-location"
+                  type="text"
+                  value={uploadDefaults.recordingLocation.locationDescription}
+                  onChange={(event) => setUploadDefaults((current) => ({
+                    ...current,
+                    recordingLocation: { ...current.recordingLocation, locationDescription: event.target.value },
+                  }))}
+                  placeholder="City, venue, or place"
+                  className="h-10 w-full border border-line-dark bg-white px-3 text-sm text-ink outline-none focus:border-signal"
+                />
+                <p className="mt-1 text-[10px] text-ink-muted">Leave blank to use the current PostersHive default.</p>
+              </div>
+
+              <div>
+                <label htmlFor="youtube-default-latitude" className="mb-1 block text-xs font-semibold text-ink">
+                  Latitude
+                </label>
+                <input
+                  id="youtube-default-latitude"
+                  type="number"
+                  min="-90"
+                  max="90"
+                  step="any"
+                  value={uploadDefaults.recordingLocation.latitude}
+                  onChange={(event) => setUploadDefaults((current) => ({
+                    ...current,
+                    recordingLocation: { ...current.recordingLocation, latitude: event.target.value },
+                  }))}
+                  className="h-10 w-full border border-line-dark bg-white px-3 text-sm text-ink outline-none focus:border-signal"
+                />
+              </div>
+
+              <div>
+                <label htmlFor="youtube-default-longitude" className="mb-1 block text-xs font-semibold text-ink">
+                  Longitude
+                </label>
+                <input
+                  id="youtube-default-longitude"
+                  type="number"
+                  min="-180"
+                  max="180"
+                  step="any"
+                  value={uploadDefaults.recordingLocation.longitude}
+                  onChange={(event) => setUploadDefaults((current) => ({
+                    ...current,
+                    recordingLocation: { ...current.recordingLocation, longitude: event.target.value },
+                  }))}
+                  className="h-10 w-full border border-line-dark bg-white px-3 text-sm text-ink outline-none focus:border-signal"
+                />
+              </div>
+
+              <div>
+                <label htmlFor="youtube-default-altitude" className="mb-1 block text-xs font-semibold text-ink">
+                  Altitude (meters)
+                </label>
+                <input
+                  id="youtube-default-altitude"
+                  type="number"
+                  step="any"
+                  value={uploadDefaults.recordingLocation.altitude}
+                  onChange={(event) => setUploadDefaults((current) => ({
+                    ...current,
+                    recordingLocation: { ...current.recordingLocation, altitude: event.target.value },
+                  }))}
+                  className="h-10 w-full border border-line-dark bg-white px-3 text-sm text-ink outline-none focus:border-signal"
+                />
+              </div>
+
+              <label className="flex items-center gap-2 text-xs font-medium text-ink sm:col-span-2">
+                <input
+                  type="checkbox"
+                  checked={uploadDefaults.notifySubscribers}
+                  onChange={(event) => setUploadDefaults((current) => ({ ...current, notifySubscribers: event.target.checked }))}
+                  className="accent-signal"
+                />
+                Notify subscribers when a video is published
+              </label>
+            </div>
+
+            <p className="border-t border-line pt-4 text-[11px] leading-relaxed text-ink-muted">
+              Recording date varies by video, so set it in the publishing dialog. Upload defaults apply only to YouTube.
+            </p>
+          </section>
+          <div className="flex justify-end border-t border-line pt-4">
+            <button
+              type="submit"
+              disabled={saving}
+              className="inline-flex items-center gap-2 bg-signal px-6 py-2.5 text-xs font-semibold text-white shadow-xs shadow-signal/20 transition-all hover:bg-signal-hover disabled:opacity-60"
+            >
+              {saving ? <Loader2 size={15} className="animate-spin" /> : <Save size={15} />}
+              <span>{saving ? "Saving..." : "Save Upload Defaults"}</span>
+            </button>
+          </div>
+        </form>
+      )}
 
       {/* Paste JSON Modal */}
       {mounted && pasteModalOpen && createPortal(

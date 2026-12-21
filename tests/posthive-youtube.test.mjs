@@ -28,10 +28,39 @@ test("accepts snake-case YouTube metadata and omits unspecified values", () => {
   assert.deepEqual(normalizePosthiveYoutubeMetadata({}), {});
 });
 
+test("applies channel YouTube defaults and lets per-video values override them", () => {
+  const defaults = {
+    categoryId: "22",
+    madeForKids: false,
+    aiGenerated: true,
+    videoLanguage: "en",
+    audioLanguage: "en-US",
+    notifySubscribers: true,
+    recordingLocation: "London, United Kingdom",
+  };
+  assert.deepEqual(normalizePosthiveYoutubeMetadata({
+    categoryId: "27",
+    madeForKids: true,
+    youtubeRecordingDate: "2026-12-20",
+  }, defaults), {
+    category_id: "27",
+    made_for_kids: true,
+    ai_generated: true,
+    youtube_video_language: "en",
+    youtube_audio_language: "en-US",
+    youtube_notify_subscribers: true,
+    youtube_recording_date: "2026-12-20",
+    youtube_recording_location: "London, United Kingdom",
+  });
+});
+
 test("rejects malformed YouTube metadata instead of silently dropping it", () => {
   assert.throws(() => normalizePosthiveYoutubeMetadata({ categoryId: "music" }), /category ID/);
   assert.throws(() => normalizePosthiveYoutubeMetadata({ categoryId: 0 }), /category ID/);
   assert.throws(() => normalizePosthiveYoutubeMetadata({ madeForKids: "false" }), /must be a boolean/);
+  assert.throws(() => normalizePosthiveYoutubeMetadata({ youtubeVideoLanguage: "not_a_language" }), /valid BCP-47/);
+  assert.throws(() => normalizePosthiveYoutubeMetadata({ youtubeNotifySubscribers: "yes" }), /must be a boolean/);
+  assert.throws(() => normalizePosthiveYoutubeMetadata({ youtubeRecordingDate: "not-a-date" }), /valid ISO-8601/);
 });
 
 test("normalizes immediate PostHive response without treating Anaella ID as YouTube ID", () => {

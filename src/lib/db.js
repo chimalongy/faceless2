@@ -78,6 +78,7 @@ export async function initDbSchema(force = false) {
         default_voice TEXT DEFAULT 'af_heart',
         tts_model TEXT DEFAULT 'kokoro',
         postershive_api TEXT,
+        upload_defaults JSONB DEFAULT '{}'::jsonb,
         script_structure JSONB,
         channel_tags TEXT,
         subtitles_enabled BOOLEAN DEFAULT TRUE,
@@ -96,6 +97,7 @@ export async function initDbSchema(force = false) {
       await sql`ALTER TABLE channels ADD COLUMN IF NOT EXISTS default_voice TEXT DEFAULT 'af_heart';`;
       await sql`ALTER TABLE channels ADD COLUMN IF NOT EXISTS tts_model TEXT DEFAULT 'kokoro';`;
       await sql`ALTER TABLE channels ADD COLUMN IF NOT EXISTS postershive_api TEXT;`;
+      await sql`ALTER TABLE channels ADD COLUMN IF NOT EXISTS upload_defaults JSONB DEFAULT '{}'::jsonb;`;
       await sql`ALTER TABLE channels ADD COLUMN IF NOT EXISTS script_structure JSONB;`;
       await sql`ALTER TABLE channels ADD COLUMN IF NOT EXISTS channel_tags TEXT;`;
       await sql`ALTER TABLE channels ADD COLUMN IF NOT EXISTS subtitles_enabled BOOLEAN DEFAULT TRUE;`;

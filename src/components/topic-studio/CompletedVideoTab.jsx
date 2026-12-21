@@ -50,6 +50,7 @@ export default function CompletedVideoTab({
   channelName,
   postershiveApi,
   channelTags = "",
+  youtubeUploadDefaults = {},
   scriptContent,
   storyDescription,
   setStoryDescription,
@@ -137,11 +138,38 @@ export default function CompletedVideoTab({
   const [postTags, setPostTags] = useState(channelTags || "");
   const [isScheduled, setIsScheduled] = useState(false);
   const [scheduledDateTime, setScheduledDateTime] = useState("");
-  const [youtubePrivacy, setYoutubePrivacy] = useState("public");
+  const [youtubePrivacy, setYoutubePrivacy] = useState(youtubeUploadDefaults.privacyStatus || "public");
   const [youtubeUploadPrivate, setYoutubeUploadPrivate] = useState(true);
-  const [youtubeCategoryId, setYoutubeCategoryId] = useState("");
-  const [youtubeMadeForKids, setYoutubeMadeForKids] = useState("");
-  const [youtubeAiGenerated, setYoutubeAiGenerated] = useState("");
+  const [youtubeCategoryId, setYoutubeCategoryId] = useState(
+    youtubeUploadDefaults.categoryId ? String(youtubeUploadDefaults.categoryId) : ""
+  );
+  const [youtubeMadeForKids, setYoutubeMadeForKids] = useState(
+    typeof youtubeUploadDefaults.madeForKids === "boolean" ? String(youtubeUploadDefaults.madeForKids) : ""
+  );
+  const [youtubeAiGenerated, setYoutubeAiGenerated] = useState(
+    typeof youtubeUploadDefaults.aiGenerated === "boolean" ? String(youtubeUploadDefaults.aiGenerated) : ""
+  );
+  const [youtubeVideoLanguage, setYoutubeVideoLanguage] = useState(youtubeUploadDefaults.videoLanguage || "");
+  const [youtubeAudioLanguage, setYoutubeAudioLanguage] = useState(youtubeUploadDefaults.audioLanguage || "");
+  const [youtubeNotifySubscribers, setYoutubeNotifySubscribers] = useState(
+    typeof youtubeUploadDefaults.notifySubscribers === "boolean" ? youtubeUploadDefaults.notifySubscribers : true
+  );
+  const [youtubeRecordingDate, setYoutubeRecordingDate] = useState("");
+  const recordingLocationDefault = youtubeUploadDefaults.recordingLocation;
+  const [youtubeRecordingLocation, setYoutubeRecordingLocation] = useState(
+    typeof recordingLocationDefault === "string"
+      ? recordingLocationDefault
+      : recordingLocationDefault?.locationDescription || recordingLocationDefault?.description || ""
+  );
+  const [youtubeRecordingLatitude, setYoutubeRecordingLatitude] = useState(
+    recordingLocationDefault?.location?.latitude ?? recordingLocationDefault?.latitude ?? ""
+  );
+  const [youtubeRecordingLongitude, setYoutubeRecordingLongitude] = useState(
+    recordingLocationDefault?.location?.longitude ?? recordingLocationDefault?.longitude ?? ""
+  );
+  const [youtubeRecordingAltitude, setYoutubeRecordingAltitude] = useState(
+    recordingLocationDefault?.location?.altitude ?? recordingLocationDefault?.altitude ?? ""
+  );
 
   useEffect(() => {
     setMounted(true);
@@ -427,6 +455,22 @@ export default function CompletedVideoTab({
         ...(youtubeCategoryId.trim() ? { categoryId: youtubeCategoryId.trim() } : {}),
         ...(youtubeMadeForKids !== "" ? { madeForKids: youtubeMadeForKids === "true" } : {}),
         ...(youtubeAiGenerated !== "" ? { aiGenerated: youtubeAiGenerated === "true" } : {}),
+        ...(youtubeVideoLanguage.trim() ? { youtubeVideoLanguage: youtubeVideoLanguage.trim() } : {}),
+        ...(youtubeAudioLanguage.trim() ? { youtubeAudioLanguage: youtubeAudioLanguage.trim() } : {}),
+        youtubeNotifySubscribers,
+        ...(youtubeRecordingDate ? { youtubeRecordingDate } : {}),
+        ...(youtubeRecordingLocation.trim() || youtubeRecordingLatitude !== "" || youtubeRecordingLongitude !== "" || youtubeRecordingAltitude !== ""
+          ? {
+              youtubeRecordingLocation: {
+                locationDescription: youtubeRecordingLocation.trim(),
+                location: {
+                  ...(youtubeRecordingLatitude !== "" ? { latitude: youtubeRecordingLatitude } : {}),
+                  ...(youtubeRecordingLongitude !== "" ? { longitude: youtubeRecordingLongitude } : {}),
+                  ...(youtubeRecordingAltitude !== "" ? { altitude: youtubeRecordingAltitude } : {}),
+                },
+              },
+            }
+          : {}),
       };
 
       const res = await fetch(endpoint, {
@@ -1474,22 +1518,27 @@ export default function CompletedVideoTab({
               </div>
 
               {selectedPlatforms.includes("youtube") && (
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3.5 bg-paper-card border border-line">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 p-3.5 bg-paper-card border border-line">
                   <div>
                     <label className="block text-[11px] font-semibold text-ink/80 mb-1" htmlFor="youtube-category-id">
-                      YouTube Category ID
+                      YouTube category
                     </label>
-                    <input
+                    <select
                       id="youtube-category-id"
-                      type="number"
-                      min="1"
-                      step="1"
                       value={youtubeCategoryId}
                       onChange={(e) => setYoutubeCategoryId(e.target.value)}
-                      placeholder="Optional"
                       className="w-full h-9 px-2 border border-line-dark bg-white text-xs text-ink outline-none focus:border-signal"
-                    />
-                    <p className="mt-1 text-[10px] text-ink-muted">For example, 22 is People & Blogs.</p>
+                    >
+                      <option value="">Use channel default</option>
+                      <option value="22">People &amp; Blogs (22)</option>
+                      <option value="27">Education (27)</option>
+                      <option value="28">Science &amp; Technology (28)</option>
+                      <option value="24">Entertainment (24)</option>
+                      <option value="26">Howto &amp; Style (26)</option>
+                      <option value="20">Gaming (20)</option>
+                      <option value="10">Music (10)</option>
+                      <option value="25">News &amp; Politics (25)</option>
+                    </select>
                   </div>
 
                   <div>
@@ -1523,6 +1572,117 @@ export default function CompletedVideoTab({
                       <option value="true">Yes</option>
                     </select>
                   </div>
+
+                  <div>
+                    <label className="block text-[11px] font-semibold text-ink/80 mb-1" htmlFor="youtube-video-language">
+                      Video language
+                    </label>
+                    <input
+                      id="youtube-video-language"
+                      type="text"
+                      value={youtubeVideoLanguage}
+                      onChange={(e) => setYoutubeVideoLanguage(e.target.value)}
+                      placeholder="en"
+                      className="w-full h-9 px-2 border border-line-dark bg-white text-xs text-ink outline-none focus:border-signal"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-semibold text-ink/80 mb-1" htmlFor="youtube-audio-language">
+                      Audio language
+                    </label>
+                    <input
+                      id="youtube-audio-language"
+                      type="text"
+                      value={youtubeAudioLanguage}
+                      onChange={(e) => setYoutubeAudioLanguage(e.target.value)}
+                      placeholder="en-US"
+                      className="w-full h-9 px-2 border border-line-dark bg-white text-xs text-ink outline-none focus:border-signal"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-semibold text-ink/80 mb-1" htmlFor="youtube-recording-date">
+                      Recording date
+                    </label>
+                    <input
+                      id="youtube-recording-date"
+                      type="date"
+                      value={youtubeRecordingDate}
+                      onChange={(e) => setYoutubeRecordingDate(e.target.value)}
+                      className="w-full h-9 px-2 border border-line-dark bg-white text-xs text-ink outline-none focus:border-signal"
+                    />
+                  </div>
+
+                  <div className="sm:col-span-2 lg:col-span-3">
+                    <label className="block text-[11px] font-semibold text-ink/80 mb-1" htmlFor="youtube-recording-location">
+                      Recording location
+                    </label>
+                    <input
+                      id="youtube-recording-location"
+                      type="text"
+                      value={youtubeRecordingLocation}
+                      onChange={(e) => setYoutubeRecordingLocation(e.target.value)}
+                      placeholder="City, venue, or place"
+                      className="w-full h-9 px-2 border border-line-dark bg-white text-xs text-ink outline-none focus:border-signal"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-semibold text-ink/80 mb-1" htmlFor="youtube-recording-latitude">
+                      Latitude
+                    </label>
+                    <input
+                      id="youtube-recording-latitude"
+                      type="number"
+                      min="-90"
+                      max="90"
+                      step="any"
+                      value={youtubeRecordingLatitude}
+                      onChange={(e) => setYoutubeRecordingLatitude(e.target.value)}
+                      className="w-full h-9 px-2 border border-line-dark bg-white text-xs text-ink outline-none focus:border-signal"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-semibold text-ink/80 mb-1" htmlFor="youtube-recording-longitude">
+                      Longitude
+                    </label>
+                    <input
+                      id="youtube-recording-longitude"
+                      type="number"
+                      min="-180"
+                      max="180"
+                      step="any"
+                      value={youtubeRecordingLongitude}
+                      onChange={(e) => setYoutubeRecordingLongitude(e.target.value)}
+                      className="w-full h-9 px-2 border border-line-dark bg-white text-xs text-ink outline-none focus:border-signal"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-semibold text-ink/80 mb-1" htmlFor="youtube-recording-altitude">
+                      Altitude (meters)
+                    </label>
+                    <input
+                      id="youtube-recording-altitude"
+                      type="number"
+                      step="any"
+                      value={youtubeRecordingAltitude}
+                      onChange={(e) => setYoutubeRecordingAltitude(e.target.value)}
+                      className="w-full h-9 px-2 border border-line-dark bg-white text-xs text-ink outline-none focus:border-signal"
+                    />
+                  </div>
+
+                  <label className="flex items-center gap-2 text-xs font-medium text-ink sm:col-span-2 lg:col-span-3">
+                    <input
+                      type="checkbox"
+                      checked={youtubeNotifySubscribers}
+                      onChange={(e) => setYoutubeNotifySubscribers(e.target.checked)}
+                      className="accent-signal"
+                    />
+                    Notify subscribers when this video is published
+                  </label>
                 </div>
               )}
 

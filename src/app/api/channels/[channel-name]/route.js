@@ -41,6 +41,7 @@ export async function GET(request, { params }) {
         thumbnail_include_text_hook AS "thumbnailIncludeTextHook",
         thumbnail_custom_rules AS "thumbnailCustomRules",
         audio_theme AS "audioTheme",
+        upload_defaults AS "uploadDefaults",
         banner_url AS "bannerUrl",
         avatar_url AS "avatarUrl",
         default_voice AS "defaultVoice",
@@ -129,6 +130,14 @@ export async function PUT(request, { params }) {
       }
     }
 
+    let uploadDefaultsValue;
+    if (body.uploadDefaults !== undefined) {
+      if (!body.uploadDefaults || typeof body.uploadDefaults !== "object" || Array.isArray(body.uploadDefaults)) {
+        return NextResponse.json({ error: "uploadDefaults must be an object." }, { status: 400 });
+      }
+      uploadDefaultsValue = JSON.stringify(body.uploadDefaults);
+    }
+
     const updated = await sql`
       UPDATE channels
       SET
@@ -169,6 +178,7 @@ export async function PUT(request, { params }) {
         background_music = ${body.backgroundMusic !== undefined ? (typeof body.backgroundMusic === "string" ? body.backgroundMusic : JSON.stringify(body.backgroundMusic)) : sql`background_music`}::jsonb,
         video_settings = ${body.videoSettings !== undefined ? (typeof body.videoSettings === "string" ? body.videoSettings : JSON.stringify(body.videoSettings)) : (body.video_settings !== undefined ? (typeof body.video_settings === "string" ? body.video_settings : JSON.stringify(body.video_settings)) : sql`video_settings`)}::jsonb,
         prompt_settings = ${body.promptSettings !== undefined ? (typeof body.promptSettings === "string" ? body.promptSettings : JSON.stringify(body.promptSettings)) : (body.prompt_settings !== undefined ? (typeof body.prompt_settings === "string" ? body.prompt_settings : JSON.stringify(body.prompt_settings)) : sql`prompt_settings`)}::jsonb,
+        upload_defaults = ${uploadDefaultsValue !== undefined ? uploadDefaultsValue : sql`upload_defaults`}::jsonb,
         status = ${body.status || 'Active'},
         updated_at = NOW()
       WHERE slug = ${channelSlug}
